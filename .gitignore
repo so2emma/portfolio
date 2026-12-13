@@ -20,3 +20,9 @@ yarn-error.log*
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local planning docs & reference media
+phases/
+*.mp4
+
+

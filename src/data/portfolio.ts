@@ -1,11 +1,37 @@
+export type PanelId =
+  | "work"
+  | "built"
+  | "resume"
+  | "record"
+  | "about"
+  | "book"
+  | "contact";
+
+export interface IssueMeta {
+  volume: string;
+  title: string;
+  date: string;
+}
+
 export interface ExperienceItem {
   id: string;
   role: string;
   company: string;
+  mode: string;
   startDate: string;
   endDate: string;
-  description: string;
+  bullets: string[];
   tags: string[];
+}
+
+export interface SystemCaseItem {
+  id: string;
+  title: string;
+  org: string;
+  period: string;
+  summary: string;
+  impact: string;
+  stack: string[];
 }
 
 export interface ProjectItem {
@@ -22,108 +48,132 @@ export interface EducationItem {
   title: string;
   institution: string;
   period: string;
-  link?: string;
 }
 
 export interface CertificationItem {
   title: string;
   issuer: string;
   year: string;
-  link?: string;
+}
+
+export interface TrackRecordItem {
+  metric: string;
+  label: string;
+  context: string;
 }
 
 export interface SocialLink {
   label: string;
   href: string;
-  type: 'linkedin' | 'email' | 'phone' | 'external';
+  type: "email" | "linkedin" | "github" | "x";
   display: string;
 }
 
-export interface EcgModeConfig {
-  range: [number, number];
-  amp: number;
-  jitter: number;
-  label: string;
+export interface BookingDay {
+  day: string;
+  fullDay: string;
+  slots: string[];
 }
 
 export const PORTFOLIO_DATA = {
   name: "Emmanuel Oso",
   role: "Backend Software Engineer",
+  location: "Lagos, Nigeria",
+  email: "osoemmanuel1969@gmail.com",
+  resumePdfUrl: "/resume.pdf",
   tagline: "I write Java and PHP for systems that move money.",
-  summary: [
-    "I write Java and PHP for systems that move money.",
-    "Currently building gateway and onboarding infrastructure at NIBSS, Nigeria's inter-bank settlement backbone. Before that, payment switching at eTranzact.",
-    "Don't take my word for it. Look below.",
-  ],
-  asciiArt: `   ____   _____  ____    ______ __  __ __  __          _   _ _    _ ______ _       
-  / __ \\ / ____|/ __ \\  |  ____|  \\/  |  \\/  |   /\\   | \\ | | |  | |  ____| |      
- | |  | | (___ | |  | | | |__  | \\  / | \\  / |  /  \\  |  \\| | |  | | |__  | |      
- | |  | |\\___ \\| |  | | |  __| | |\\/| | |\\/| | / /\\ \\ | . \` | |  | |  __| | |      
- | |__| |____) | |__| | | |____| |  | | |  | |/ ____ \\| |\\  | |__| | |____| |____  
-  \\____/|_____/ \\____/  |______|_|  |_|_|  |_/_/    \\_\\_| \\_|\\____/|______|______| `,
-  socials: [
-    {
-      label: "LinkedIn",
-      href: "https://www.linkedin.com/in/emmanuel-oso-308980215/",
-      type: "linkedin",
-      display: "linkedin.com/in/emmanuel-oso-308980215",
-    },
-    {
-      label: "Email",
-      href: "mailto:osoemmanuel1969@gmail.com",
-      type: "email",
-      display: "osoemmanuel1969@gmail.com",
-    },
-  ] as SocialLink[],
-  experiences: [
+  issueMeta: {
+    volume: "Vol. 26 — No. 11",
+    title: "The Systems Issue",
+    date: "December 2026",
+  } as IssueMeta,
+
+  about: {
+    lead: "I write Java and PHP for systems that move money — building payment switching, enterprise API gateways, and institutional onboarding pipelines that banks and merchants rely on every day.",
+    paragraphs: [
+      "Currently at NIBSS, Nigeria's inter-bank settlement backbone, where I lead development of the National Payment Stack (NPS) sandbox environment and build centralized gateway infrastructure handling authentication, rate limiting, and upstream routing across 30+ financial institutions.",
+      "Previously at eTranzact International, I built a real-time core banking simulator that cut merchant integration debugging time by 40% and refactored legacy PHP payment modules for dynamic tax and revenue-collection APIs.",
+      "Outside production payment rails, I build open-source backend tooling in Java and Spring Boot — from API gateway prototypes to CLI microservice scaffolders.",
+    ],
+    skillGroups: [
+      {
+        label: "Languages & Frameworks",
+        items: ["Java", "Spring Boot", "PHP", "Laravel", "Python", "TypeScript"],
+      },
+      {
+        label: "Databases",
+        items: ["PostgreSQL", "MySQL", "SQL"],
+      },
+      {
+        label: "Payments & Architecture",
+        items: [
+          "Payment Switching",
+          "Settlement",
+          "Reconciliation",
+          "Idempotency",
+          "ISO 20022 / ISO 8583",
+          "NIP",
+          "API Gateways",
+          "Microservices",
+        ],
+      },
+      {
+        label: "Tools",
+        items: ["Docker", "Git", "GitLab", "REST APIs"],
+      },
+    ],
+  },
+
+  selectedSystems: [
     {
       id: "01",
-      role: "Software Engineer",
-      company: "NIBSS",
-      startDate: "Jun 2025",
-      endDate: "Present",
-      description:
-        "Built a centralized gateway handling authentication, rate limiting, and request redirection across the switching platform, plus an automated onboarding pipeline that replaced manual setup for institutions joining the National Payment Stack.",
-      tags: ["Java", "Spring Boot", "API Gateway"],
+      title: "National Payment Stack — Sandbox & Onboarding",
+      org: "NIBSS",
+      period: "2025 – Present",
+      summary:
+        "Led development of the self-service sandbox integration environment and automated onboarding pipeline for banks and financial institutions connecting to the National Payment Stack.",
+      impact: "Cut institutional go-live from 4 weeks to 10 days across 30+ institutions.",
+      stack: ["Java", "Spring Boot", "NPS", "PostgreSQL"],
     },
     {
       id: "02",
-      role: "Software Engineer",
-      company: "eTranzact International",
-      startDate: "Jan 2024",
-      endDate: "Jun 2025",
-      description:
-        "Built a mock banking application simulating real-time transaction processing, cutting merchant-integration debugging time by 40%. Refactored legacy payment modules to support dynamic tax and revenue-collection APIs.",
-      tags: ["Java", "PHP", "Payments"],
+      title: "Centralized Enterprise API Gateway",
+      org: "NIBSS",
+      period: "2025 – Present",
+      summary:
+        "Built a unified gateway layer handling partner authentication, rate limiting, and upstream request routing across Nigeria's inter-bank switching platform.",
+      impact: "Standardized ingress security and routing for bank-to-upstream traffic.",
+      stack: ["Java", "Spring Boot", "API Gateway", "Microservices"],
     },
     {
       id: "03",
-      role: "Software Engineer Intern",
-      company: "Qucoon Academy",
-      startDate: "Jan 2025",
-      endDate: "Apr 2025",
-      description:
-        "Designed RESTful APIs and layered microservices in Spring Boot. Wrote normalized MySQL schemas, complex queries, and stored procedures for optimized data retrieval.",
-      tags: ["Java", "Spring Boot", "MySQL"],
+      title: "Core Banking Transaction Simulator",
+      org: "eTranzact International",
+      period: "2024 – 2025",
+      summary:
+        "Engineered a mock core banking application simulating real-time transaction processing so merchants could test payment flows without blocking on live bank environments.",
+      impact: "Reduced merchant integration debugging time by 40%.",
+      stack: ["Java", "PHP", "Payment Switching", "REST APIs"],
     },
     {
       id: "04",
-      role: "Backend Developer Intern",
-      company: "Astract 9 Designs",
-      startDate: "Sep 2022",
-      endDate: "Aug 2023",
-      description:
-        "Implemented API routes with Laravel Resource Controllers, built form validation and error handling, and learned Eloquent relationships, migrations, and seeders from the ground up.",
-      tags: ["PHP", "Laravel"],
+      title: "Dynamic Tax & Revenue-Collection Modules",
+      org: "eTranzact International",
+      period: "2024 – 2025",
+      summary:
+        "Refactored legacy PHP payment modules to support dynamic tax and service-charge computation through external revenue-collection APIs.",
+      impact: "Modernized legacy settlement paths without disrupting active merchant flows.",
+      stack: ["PHP", "MySQL", "Settlement", "Reconciliation"],
     },
-  ] as ExperienceItem[],
+  ] as SystemCaseItem[],
+
   projects: [
     {
       id: "01",
       name: "Unc-Gateway",
       repo: "so2emma/Unc-Gateway",
       description:
-        "Centralized API gateway prototype handling microservice request routing, security, and redirection.",
+        "Centralized API gateway prototype handling microservice request routing, security enforcement, and upstream redirection.",
       tags: ["Java", "Spring Boot", "API Gateway"],
       githubUrl: "https://github.com/so2emma/Unc-Gateway",
       language: "Java",
@@ -133,7 +183,7 @@ export const PORTFOLIO_DATA = {
       name: "scaffy",
       repo: "so2emma/scaffy",
       description:
-        "Java-based project scaffolding and code generation tool designed to accelerate backend microservice development.",
+        "Java-based CLI scaffolding and code-generation tool designed to standardize and accelerate backend microservice setup.",
       tags: ["Java", "CLI", "Developer Tools"],
       githubUrl: "https://github.com/so2emma/scaffy",
       language: "Java",
@@ -143,7 +193,7 @@ export const PORTFOLIO_DATA = {
       name: "rentflow-backend",
       repo: "so2emma/rentflow-backend",
       description:
-        "Robust backend microservice for property lifecycle management and financial transaction workflows.",
+        "Backend microservice for property lifecycle management and financial transaction workflows built in Spring Boot.",
       tags: ["Java", "Spring Boot", "REST API"],
       githubUrl: "https://github.com/so2emma/rentflow-backend",
       language: "Java",
@@ -153,33 +203,150 @@ export const PORTFOLIO_DATA = {
       name: "rentflow-frontend",
       repo: "so2emma/rentflow-frontend",
       description:
-        "Modern frontend web interface for the RentFlow property and payment management platform.",
+        "Web interface for the RentFlow property and payment management platform built with TypeScript and Next.js.",
       tags: ["TypeScript", "Next.js", "Tailwind CSS"],
       githubUrl: "https://github.com/so2emma/rentflow-frontend",
       language: "TypeScript",
     },
   ] as ProjectItem[],
+
+  experiences: [
+    {
+      id: "01",
+      role: "Software Engineer (Java)",
+      company: "Nigerian Inter-Bank Settlement System (NIBSS)",
+      mode: "Hybrid",
+      startDate: "Jun 2025",
+      endDate: "Present",
+      bullets: [
+        "Led development of the sandbox integration environment for the National Payment Stack (NPS), enabling banks and financial institutions to test and validate integrations independently.",
+        "Built a centralized enterprise API gateway handling authentication, rate limiting, and request routing from partner banks to upstream services.",
+        "Automated institutional onboarding for NPS, cutting go-live time from 4 weeks to 10 days by eliminating manual configuration.",
+        "Streamlined integration workflows for 30+ financial institutions, reducing technical friction during connection.",
+      ],
+      tags: ["Java", "Spring Boot", "API Gateway", "NPS"],
+    },
+    {
+      id: "02",
+      role: "Software Engineer (Java / PHP)",
+      company: "eTranzact International",
+      mode: "Hybrid",
+      startDate: "Jan 2024",
+      endDate: "Jun 2025",
+      bullets: [
+        "Built a core banking simulator replicating real-time transaction processing, cutting merchant integration debugging time by 40%.",
+        "Refactored legacy PHP payment modules to support dynamic tax and service-charge computation via revenue-collection APIs.",
+      ],
+      tags: ["Java", "PHP", "Payments"],
+    },
+    {
+      id: "03",
+      role: "Software Engineer Intern",
+      company: "Qucoon Academy",
+      mode: "Lagos",
+      startDate: "Jan 2025",
+      endDate: "Apr 2025",
+      bullets: [
+        "Designed RESTful APIs and layered microservices in Spring Boot with normalized MySQL schemas, complex queries, and stored procedures.",
+      ],
+      tags: ["Java", "Spring Boot", "MySQL"],
+    },
+    {
+      id: "04",
+      role: "Backend Developer Intern (PHP / Laravel)",
+      company: "Astract 9 Designs",
+      mode: "Remote",
+      startDate: "Sep 2022",
+      endDate: "Aug 2023",
+      bullets: [
+        "Built RESTful API endpoints in Laravel using resource controllers, structuring routes and controllers for reuse and maintainability.",
+        "Implemented request validation and structured error handling to prevent invalid submissions and improve API reliability.",
+        "Designed relational schemas with migrations, seeders, and Eloquent relationships, collaborating via GitLab merge requests.",
+      ],
+      tags: ["PHP", "Laravel", "MySQL"],
+    },
+  ] as ExperienceItem[],
+
   education: {
     degrees: [
       {
+        title: "Master's in AI and Technology Management",
+        institution: "Nexford University",
+        period: "Oct 2026 – In View",
+      },
+      {
         title: "BSc Computer Science",
-        institution: "Covenant University",
-        period: "2019–2023",
-        link: "#",
+        institution: "Covenant University, Ota",
+        period: "Sep 2019 – Aug 2023",
       },
     ] as EducationItem[],
-    certificationsTitle: "certifications — TeSA, 2025",
     certifications: [
-      { title: "Software Engineering", issuer: "TeSA", year: "2025", link: "#" },
-      { title: "Software Architecture", issuer: "TeSA", year: "2025", link: "#" },
-      { title: "Basic Accounting", issuer: "TeSA", year: "2025", link: "#" },
-      { title: "Presentation Skills", issuer: "TeSA", year: "2025", link: "#" },
+      { title: "Software Engineering", issuer: "TeSA", year: "2025" },
+      { title: "Software Architecture", issuer: "TeSA", year: "2025" },
+      { title: "Basic Accounting", issuer: "TeSA", year: "2025" },
+      { title: "Presentation Skills", issuer: "TeSA", year: "2025" },
     ] as CertificationItem[],
   },
-  ecgModes: {
-    rest: { range: [58, 78], amp: 1.0, jitter: 0.02, label: "resting" },
-    active: { range: [122, 158], amp: 0.85, jitter: 0.03, label: "active" },
-    stress: { range: [92, 118], amp: 1.1, jitter: 0.16, label: "stress" },
-    idle: { range: [0, 0], amp: 0.0, jitter: 0.0, label: "idle" },
-  } as Record<'rest' | 'active' | 'stress' | 'idle', EcgModeConfig>,
+
+  trackRecord: [
+    {
+      metric: "4w → 10d",
+      label: "Institutional go-live",
+      context:
+        "Automated onboarding on Nigeria's National Payment Stack (NIBSS), removing manual setup.",
+    },
+    {
+      metric: "−40%",
+      label: "Debugging time",
+      context:
+        "Built a real-time core banking simulator at eTranzact for merchant integration testing.",
+    },
+    {
+      metric: "30+",
+      label: "Financial institutions",
+      context:
+        "Streamlined bank and fintech integration workflows across the NPS sandbox and switching stack.",
+    },
+    {
+      metric: "~3 yrs",
+      label: "Payment rails",
+      context:
+        "Production Java, Spring Boot, and PHP backend infrastructure across NIBSS and eTranzact.",
+    },
+  ] as TrackRecordItem[],
+
+  bookingSlots: [
+    { day: "Mon", fullDay: "Monday", slots: ["10:00", "13:00", "16:00"] },
+    { day: "Tue", fullDay: "Tuesday", slots: ["10:00", "13:00", "16:00"] },
+    { day: "Wed", fullDay: "Wednesday", slots: ["10:00", "13:00", "16:00"] },
+    { day: "Thu", fullDay: "Thursday", slots: ["10:00", "13:00", "16:00"] },
+    { day: "Fri", fullDay: "Friday", slots: ["10:00", "13:00", "16:00"] },
+  ] as BookingDay[],
+
+  socials: [
+    {
+      label: "Email",
+      href: "mailto:osoemmanuel1969@gmail.com",
+      type: "email",
+      display: "osoemmanuel1969@gmail.com",
+    },
+    {
+      label: "GitHub",
+      href: "https://github.com/so2emma",
+      type: "github",
+      display: "github.com/so2emma",
+    },
+    {
+      label: "LinkedIn",
+      href: "https://www.linkedin.com/in/emmanuel-oso-308980215/",
+      type: "linkedin",
+      display: "linkedin.com/in/emmanuel-oso-308980215",
+    },
+    {
+      label: "X",
+      href: "https://x.com/so2emma",
+      type: "x",
+      display: "@so2emma",
+    },
+  ] as SocialLink[],
 };

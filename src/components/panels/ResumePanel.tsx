@@ -71,7 +71,7 @@ export function ResumePanel() {
               >
                 {exp.role}
               </p>
-              <ul className="pl-4 m-0 space-y-1.5">
+              <ul className="list-disc pl-4 m-0 space-y-1.5">
                 {exp.bullets.map((bullet, idx) => (
                   <li
                     key={idx}

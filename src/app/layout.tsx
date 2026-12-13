@@ -1,36 +1,51 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono } from "next/font/google";
+import { Faculty_Glyphic } from "next/font/google";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
-const jetbrainsMono = JetBrains_Mono({
+const facultyGlyphic = Faculty_Glyphic({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-mono",
+  weight: "400",
+  variable: "--font-display",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Emmanuel Oso — Backend Software Engineer",
+  title: "Emmanuel Oso — Backend & Payments Infrastructure Engineer",
   description:
-    "Backend software engineer building payment infrastructure in Java, Spring Boot, and PHP.",
+    "I write Java and PHP for systems that move money. Backend software engineer building payment switching and gateway infrastructure at NIBSS, previously eTranzact.",
   keywords: [
     "Emmanuel Oso",
-    "Backend Engineer",
-    "Software Engineer",
+    "Backend Software Engineer",
     "Java",
     "Spring Boot",
     "PHP",
+    "Laravel",
     "NIBSS",
-    "Payments",
+    "eTranzact",
+    "Payments Infrastructure",
+    "API Gateway",
   ],
   authors: [{ name: "Emmanuel Oso" }],
+  openGraph: {
+    title: "Emmanuel Oso — Backend & Payments Infrastructure Engineer",
+    description:
+      "I write Java and PHP for systems that move money. Interactive 3D desk workspace and editorial portfolio.",
+    type: "website",
+    locale: "en_US",
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F3EFE7" },
+    { media: "(prefers-color-scheme: dark)", color: "#11100E" },
+  ],
   width: "device-width",
   initialScale: 1,
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('theme');var t=(s==='light'||s==='dark')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`;
 
 export default function RootLayout({
   children,
@@ -38,9 +53,25 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${jetbrainsMono.variable} dark`}>
-      <body className="font-mono bg-[var(--bg)] text-[var(--fg)] min-h-screen">
-        {children}
+    <html
+      lang="en"
+      className={facultyGlyphic.variable}
+      suppressHydrationWarning
+    >
+      <head>
+        <link
+          rel="preconnect"
+          href="https://api.fontshare.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="stylesheet"
+          href="https://api.fontshare.com/v2/css?f[]=gambetta@300,301,400,401,500,501,600,601&f[]=switzer@400,500,600&display=swap"
+        />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

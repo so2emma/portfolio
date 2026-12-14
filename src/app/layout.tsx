@@ -11,11 +11,13 @@ const facultyGlyphic = Faculty_Glyphic({
 });
 
 export const metadata: Metadata = {
-  title: "Emmanuel Oso — Backend & Payments Infrastructure Engineer",
+  metadataBase: new URL("https://oso-emmanuel.vercel.app"),
+  title: "Oso Emmanuel — Backend & Payments Infrastructure Engineer",
   description:
     "I write Java and PHP for systems that move money. Backend software engineer building payment switching and gateway infrastructure at NIBSS, previously eTranzact.",
   keywords: [
     "Emmanuel Oso",
+    "Oso Emmanuel",
     "Backend Software Engineer",
     "Java",
     "Spring Boot",
@@ -28,11 +30,20 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Emmanuel Oso" }],
   openGraph: {
-    title: "Emmanuel Oso — Backend & Payments Infrastructure Engineer",
+    title: "Oso Emmanuel — Backend & Payments Infrastructure Engineer",
     description:
-      "I write Java and PHP for systems that move money. Interactive 3D desk workspace and editorial portfolio.",
+      "Backend software engineer building payment switching, reactive API gateways, and applied AI systems.",
+    url: "https://oso-emmanuel.vercel.app",
+    siteName: "Oso Emmanuel — Portfolio",
     type: "website",
     locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Oso Emmanuel — Backend & Payments Infrastructure Engineer",
+    description:
+      "Backend software engineer building payment switching, reactive API gateways, and applied AI systems.",
+    creator: "@so2emma",
   },
 };
 

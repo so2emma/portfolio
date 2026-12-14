@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { IssueMeta, PanelId } from "@/data/portfolio";
+import { usePresence } from "@/lib/usePresence";
+import { PanelId } from "@/data/portfolio";
 
 interface ContentsItem {
   num: string;
@@ -23,17 +24,16 @@ const CONTENTS_ITEMS: ContentsItem[] = [
 
 interface ContentsOverlayProps {
   open: boolean;
-  issueMeta: IssueMeta;
   onClose: () => void;
   onSelect: (panelId: PanelId | "home") => void;
 }
 
 export function ContentsOverlay({
   open,
-  issueMeta,
   onClose,
   onSelect,
 }: ContentsOverlayProps) {
+  const { mounted, closing } = usePresence(open, 200);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -43,7 +43,7 @@ export function ContentsOverlay({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div
@@ -51,23 +51,18 @@ export function ContentsOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Table of contents"
-      className="fixed inset-0 top-[60px] z-40 overflow-y-auto panel-scroll"
+      inert={closing}
+      className={`contents-overlay fixed inset-0 top-[60px] z-40 overflow-y-auto panel-scroll${closing ? " is-closing" : ""}`}
       style={{ backgroundColor: "var(--paper)" }}
     >
       <div className="max-w-[820px] mx-auto px-6 md:px-10 py-10 md:py-14">
-        <div className="editorial-rule pb-5 mb-6 flex items-baseline justify-between gap-4">
-          <div>
-            <p className="kicker m-0 mb-2">
-              {issueMeta.volume} · {issueMeta.title}
-            </p>
-            <h2
-              className="font-display text-[32px] md:text-[42px] leading-[1.05] m-0"
-              style={{ color: "var(--ink)" }}
-            >
-              Table of <em>Contents</em>
-            </h2>
-          </div>
-          <span className="kicker hidden sm:inline">{issueMeta.date}</span>
+        <div className="editorial-rule pb-5 mb-6">
+          <h2
+            className="font-display text-[32px] md:text-[42px] leading-[1.05] m-0"
+            style={{ color: "var(--ink)" }}
+          >
+            Table of <em>Contents</em>
+          </h2>
         </div>
 
         <ol className="list-none p-0 m-0 divide-y" style={{ borderColor: "var(--rule)" }}>

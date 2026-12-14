@@ -7,12 +7,6 @@ export type PanelId =
   | "book"
   | "contact";
 
-export interface IssueMeta {
-  volume: string;
-  title: string;
-  date: string;
-}
-
 export interface ExperienceItem {
   id: string;
   role: string;
@@ -82,12 +76,6 @@ export const PORTFOLIO_DATA = {
   email: "osoemmanuel1969@gmail.com",
   resumePdfUrl: "/resume.pdf",
   tagline: "I write Java and PHP for systems that move money.",
-  issueMeta: {
-    volume: "Vol. 26 — No. 11",
-    title: "The Systems Issue",
-    date: "December 2026",
-  } as IssueMeta,
-
   about: {
     lead: "I write Java and PHP for systems that move money — building payment switching, enterprise API gateways, and institutional onboarding pipelines that banks and merchants rely on every day.",
     paragraphs: [

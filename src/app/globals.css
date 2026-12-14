@@ -59,7 +59,12 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   height: 100dvh;
-  width: 100vw;
+  width: 100%;
+}
+
+html,
+body {
+  overscroll-behavior: none;
 }
 
 /* Subtle editorial paper grain */
@@ -171,6 +176,54 @@ body::after {
   background: var(--rule);
 }
 
+/* Overlay motion: things enter decelerating and leave accelerating, and leave faster than they arrive. */
+.workspace-panel__scrim {
+  animation: fade-in 320ms var(--ease-out) both;
+}
+
+.workspace-panel__sheet {
+  animation: sheet-in-up 460ms var(--ease-out) both;
+}
+
+.workspace-panel.is-closing .workspace-panel__scrim {
+  animation: fade-out 260ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.workspace-panel.is-closing .workspace-panel__sheet {
+  animation: sheet-out-down 280ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@media (min-width: 768px) {
+  .workspace-panel__sheet {
+    animation-name: sheet-in-left;
+  }
+
+  .workspace-panel.is-closing .workspace-panel__sheet {
+    animation-name: sheet-out-right;
+  }
+}
+
+.contents-overlay {
+  animation: overlay-in 300ms var(--ease-out) both;
+}
+
+.contents-overlay.is-closing {
+  animation: fade-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Waits for the camera to start moving so the card does not compete with it. */
+.closeup-card {
+  animation: overlay-in 360ms var(--ease-out) 180ms both;
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-in-up { from { transform: translateY(100%); } }
+@keyframes sheet-out-down { to { transform: translateY(100%); } }
+@keyframes sheet-in-left { from { transform: translateX(100%); } }
+@keyframes sheet-out-right { to { transform: translateX(100%); } }
+@keyframes overlay-in { from { opacity: 0; transform: translateY(10px); } }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -178,4 +231,180 @@ body::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Timber, brass and plaster carry through from the modeled room. */
+.room-entrance {
+  --entrance-wall: #d0c5b4;
+  --entrance-floor: #9d8a74;
+  --door-height: min(36rem, 72dvh, 155vw);
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 12dvh;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 42% 25%, #f2e9d9, transparent 65%), linear-gradient(100deg, #54423833, transparent 30%, transparent 72%, #6c584b24), var(--entrance-wall);
+}
+
+[data-theme="dark"] .room-entrance {
+  --entrance-wall: #28231f;
+  --entrance-floor: #352b25;
+  background: radial-gradient(ellipse at 46% 22%, #594639, transparent 68%), var(--entrance-wall);
+}
+
+.room-entrance::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(12dvh + 0.6rem);
+  z-index: -1;
+  border-top: 0.55rem solid color-mix(in srgb, var(--entrance-wall) 75%, #442d22);
+  background:
+    linear-gradient(180deg, #48382e30, transparent 25%, #3e2e2540),
+    repeating-linear-gradient(0deg, transparent 0 24px, #47372935 25px, #ead8b840 26px, transparent 27px 50px),
+    var(--entrance-floor);
+  content: "";
+}
+
+.room-entrance__frame {
+  position: relative;
+  height: var(--door-height);
+  aspect-ratio: 0.62;
+  padding: 0.7rem 0.7rem 0;
+  border: 1px solid #36241b;
+  border-bottom: 0;
+  background: linear-gradient(90deg, #d0a07b50, transparent 8%, transparent 92%, #20120c99), url("/room-walnut.webp") center / 100% 100% #6f452f;
+  box-shadow: inset 0.16rem 0 0 #bb946b, inset -0.16rem 0 0 #3b2619, 0.9rem 0.7rem 1.8rem #39291966, 0 0 0 0.32rem #62514380;
+}
+
+.room-entrance__opening {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at 56% 26%, #a6ad83, #3f4b39 74%);
+  perspective: 70rem;
+}
+
+.room-entrance__door {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #241910;
+  background: linear-gradient(109deg, #f3cfa326, transparent 50%, #140b0966), url("/room-walnut.webp") center / 100% 100% #74472d;
+  box-shadow: inset 0.13rem 0 0 #e0b1836b, inset -0.14rem 0 0 #251a13, inset 0 0.15rem 0 #c095695e;
+  color: #f7e7cc;
+  text-align: center;
+  transform-origin: left center;
+  cursor: pointer;
+}
+
+.room-entrance__door:focus-visible {
+  outline: 2px solid #edcd92;
+  outline-offset: -0.37rem;
+}
+
+.room-entrance__panel {
+  position: absolute;
+  inset-inline: 12%;
+  border: 0.35rem solid #805338;
+  border-color: #50331f #ab794f #bb8a60 #67452e;
+  background: linear-gradient(110deg, #39281e45, #5b35163b 62%, #33221356), url("/room-walnut.webp") 48% 70% / 145% 151%;
+  box-shadow: 0 0 0 1px #2c1a17a0, inset 2px 3px 8px #21170da0;
+}
+
+.room-entrance__panel--upper { inset-block: 8% 43%; }
+.room-entrance__panel--lower { inset-block: 61% 8%; }
+
+.room-entrance__plaque {
+  position: absolute;
+  inset: 19% 17% auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  padding: 0.85rem 0.15rem 1rem;
+  border: 1px solid #ae8655;
+  background: linear-gradient(125deg, #523a2b, #32261e);
+  box-shadow: 0 3px 7px #2a160f91, inset 0 0 0 0.2rem #3a2b21;
+}
+
+.room-entrance__welcome,
+.room-entrance__action {
+  font-family: var(--f-ui);
+  font-size: clamp(0.56rem, 1.9dvh, 0.72rem);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+
+.room-entrance__title {
+  font-size: clamp(1rem, min(4dvh, 6vw), 2.15rem);
+  line-height: 1.02;
+}
+
+.room-entrance__action {
+  position: absolute;
+  inset: auto 22% 17%;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 36px;
+  border: 1px solid #b18b6380;
+  background-color: #261e18d6;
+  color: #fff2df;
+}
+
+.room-entrance__arrow {
+  font-size: 1rem;
+  transition: transform 220ms var(--ease-out);
+}
+
+.room-entrance__door:is(:hover, :focus-visible) .room-entrance__arrow {
+  transform: translateX(0.27rem);
+}
+
+.room-entrance__handle {
+  position: absolute;
+  inset: 45% 4% auto auto;
+  width: 4.7%;
+  height: 19%;
+  border-radius: 0.18rem;
+  background: linear-gradient(90deg, #6a4a28, #d0a56b 28%, #f3cc8f 41%, #8b6338 88%, #573c21);
+  box-shadow: 2px 3px 5px #2b190cba;
+}
+
+.room-entrance__handle::after {
+  position: absolute;
+  inset: 11% 24%;
+  border-radius: 0.2rem;
+  background: linear-gradient(90deg, #c39a63, #f5d8a6 35%, #9d7345 88%);
+  box-shadow: 2px 2px 4px #35230b;
+  content: "";
+}
+
+.room-entrance__hinges {
+  position: absolute;
+  inset: 16% auto auto -0.18rem;
+  width: 0.31rem;
+  height: 1.55rem;
+  border-radius: 0.08rem;
+  background: linear-gradient(90deg, #4f3b26, #bc9662 55%, #675036);
+  box-shadow: 0 calc(var(--door-height) * 0.56) 0 #846940;
+}
+
+.room-entrance--opening {
+  animation: entry-reveal 820ms ease both;
+}
+
+.room-entrance--opening .room-entrance__door {
+  animation: entry-door-swing 720ms var(--ease-out) both;
+}
+
+@keyframes entry-door-swing {
+  to { transform: rotateY(-77deg); }
+}
+
+@keyframes entry-reveal {
+  0%, 36% { opacity: 1; }
+  100% { opacity: 0; }
 }

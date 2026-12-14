@@ -1,12 +1,11 @@
 "use client";
 
-import { IssueMeta } from "@/data/portfolio";
-
 interface WorkspaceHudProps {
-  issueMeta: IssueMeta;
   name: string;
   role: string;
   lampOn: boolean;
+  curtainsOpen: boolean;
+  onCurtainChange: (open: boolean) => void;
   onToggleLamp: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -14,10 +13,11 @@ interface WorkspaceHudProps {
 }
 
 export function WorkspaceHud({
-  issueMeta,
   name,
   role,
   lampOn,
+  curtainsOpen,
+  onCurtainChange,
   onToggleLamp,
   onZoomIn,
   onZoomOut,
@@ -25,23 +25,9 @@ export function WorkspaceHud({
 }: WorkspaceHudProps) {
   return (
     <>
-      {/* Top Editorial Strip below TopNav */}
-      <div
-        className="fixed top-[60px] left-0 right-0 z-30 pointer-events-none px-5 md:px-8 py-2.5 flex items-center justify-between border-b"
-        style={{
-          borderColor: "var(--rule)",
-          backgroundColor: "color-mix(in srgb, var(--paper) 88%, transparent)",
-        }}
-      >
-        <span className="kicker">{issueMeta.volume}</span>
-        <span className="kicker hidden sm:inline" style={{ color: "var(--ink-2)" }}>
-          {issueMeta.title}
-        </span>
-        <span className="kicker">{issueMeta.date}</span>
-      </div>
-
       {/* Bottom-Left Desk Intro */}
-      <div className="fixed bottom-5 left-5 md:bottom-7 md:left-8 z-30 pointer-events-none max-w-[360px] md:max-w-[430px]">
+      <div className="fixed bottom-16 left-0 right-0 z-30 pointer-events-none px-5 pt-3 pb-2 sm:bottom-5 sm:left-5 sm:right-auto sm:max-w-[410px] md:bottom-7 md:left-8 md:max-w-[445px]"
+        style={{ backgroundColor: "var(--paper)", borderTop: "1px solid var(--rule)" }}>
         <h1
           className="font-display text-[30px] sm:text-[38px] md:text-[44px] leading-[1.02] m-0"
           style={{ color: "var(--ink)" }}
@@ -58,15 +44,38 @@ export function WorkspaceHud({
           </em>
         </p>
         <p className="kicker m-0 hidden sm:block">
-          Drag to orbit · scroll to zoom · click any object
+          Drag to look · click an object · scroll to zoom
         </p>
         <p className="kicker m-0 sm:hidden">
-          Drag to look · pinch to zoom · tap a marker
+          Drag to look · tap an object · pinch to zoom
         </p>
       </div>
 
       {/* Bottom-Right Camera & Lamp Controls */}
-      <div className="fixed bottom-5 right-5 md:bottom-7 md:right-8 z-30 flex items-center gap-2">
+      <div className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-end gap-1.5 px-3 sm:gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:h-auto sm:bg-transparent! sm:p-0 md:bottom-7 md:right-8"
+        style={{ backgroundColor: "var(--paper)" }}>
+        <div className="relative inline-flex items-center border border-[var(--rule-strong)] bg-[var(--paper)]" role="group" aria-label="Window curtains">
+          <span aria-hidden="true" className="absolute inset-x-0 -top-3 bg-[var(--paper)] text-center font-ui text-[9px] leading-3 uppercase tracking-wider text-[var(--ink)]">
+            Curtains
+          </span>
+          {[true, false].map((open) => (
+            <button
+              key={String(open)}
+              type="button"
+              aria-label={open ? "Open curtains" : "Close curtains"}
+              aria-pressed={curtainsOpen === open}
+              className="h-9 px-2.5 font-ui text-[10px] tracking-wide uppercase cursor-pointer border-[var(--rule)] last:border-l"
+              style={{
+                backgroundColor: curtainsOpen === open ? "var(--accent-fill)" : "var(--paper)",
+                color: curtainsOpen === open ? "var(--on-accent)" : "var(--ink)",
+              }}
+              onClick={() => onCurtainChange(open)}
+            >
+              {open ? "Open" : "Close"}
+            </button>
+          ))}
+        </div>
+
         <button
           type="button"
           onClick={onToggleLamp}

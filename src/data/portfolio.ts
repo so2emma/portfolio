@@ -326,9 +326,9 @@ export const PORTFOLIO_DATA = {
     },
     {
       label: "LinkedIn",
-      href: "https://www.linkedin.com/in/emmanuel-oso-308980215/",
+      href: "https://www.linkedin.com/in/emmanuel-oso/",
       type: "linkedin",
-      display: "linkedin.com/in/emmanuel-oso-308980215",
+      display: "linkedin.com/in/emmanuel-oso",
     },
     {
       label: "X",

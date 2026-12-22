@@ -32,6 +32,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    const background = getComputedStyle(document.body).backgroundColor;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(tag => {
+      tag.setAttribute("content", background);
+    });
+  }, [theme]);
+
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
     document.documentElement.dataset.theme = next;

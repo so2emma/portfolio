@@ -2,11 +2,10 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PanelId, PORTFOLIO_DATA } from "@/data/portfolio";
+import type { PanelId } from "@/data/portfolio";
 import { useTheme } from "./ThemeProvider";
-import { TopNav } from "./TopNav";
+import { Navigation, sections, TopNav } from "./TopNav";
 import { WorkspaceHud } from "./WorkspaceHud";
-import { ContentsOverlay } from "./ContentsOverlay";
 import { WorkspacePanel } from "./WorkspacePanel";
 import { RoomEntrance } from "./workspace/RoomEntrance";
 import { WorkPanel } from "./panels/WorkPanel";
@@ -17,212 +16,133 @@ import { AboutPanel } from "./panels/AboutPanel";
 import { BookPanel } from "./panels/BookPanel";
 import { ContactPanel } from "./panels/ContactPanel";
 import type { DeskSceneHandle } from "./workspace/DeskScene";
-import type { HotspotConfig, HotspotId } from "@/lib/desk/buildRoom";
+import type { HotspotConfig } from "@/lib/desk/buildRoom";
 
 const DeskScene = dynamic(
-  () => import("./workspace/DeskScene").then((m) => m.DeskScene),
-  {
-    ssr: false,
-    loading: () => (
-      <div
-        className="fixed inset-0 flex items-center justify-center"
-        style={{ backgroundColor: "var(--paper)" }}
-      >
-        <p className="kicker">Setting up the desk…</p>
-      </div>
-    ),
-  }
+  () => import("./workspace/DeskScene").then(m => m.DeskScene),
+  { ssr: false }
 );
 
-const PANEL_META: Record<PanelId, { kicker: string; title: string }> = {
-  work: { kicker: "On the MacBook · 02", title: "Selected Systems" },
-  built: { kicker: "On the Dell Monitor · 03", title: "Open Source & Tooling" },
-  resume: { kicker: "In the Top Drawer · 04", title: "Résumé & Experience" },
-  record: { kicker: "On the Wall · 05", title: "Track Record" },
-  about: { kicker: "Framed on the Wall · 06", title: "About" },
-  book: { kicker: "On the Calendar · 07", title: "Book a Call" },
-  contact: { kicker: "On the Desk · 08", title: "Say Hello" },
-};
+const panels = {
+  work: WorkPanel, built: BuiltPanel, resume: ResumePanel, record: RecordPanel,
+  about: AboutPanel, book: BookPanel, contact: ContactPanel,
+} satisfies Record<PanelId, React.ComponentType>;
 
-function isPanelId(id: HotspotId | undefined): id is PanelId {
-  return id !== undefined && Object.hasOwn(PANEL_META, id);
+type Panel = PanelId | "menu";
+type Page = Panel | "home" | "room";
+type ObjectInfo = Pick<HotspotConfig, "id" | "objectName">;
+
+function isPanel(id: string): id is PanelId {
+  return Object.hasOwn(panels, id);
+}
+
+function currentPage(): Page {
+  const id = location.hash.slice(1);
+  return isPanel(id) || id === "room" || id === "menu" ? id : "home";
 }
 
 export function PortfolioWorkspace() {
   const { theme } = useTheme();
-  const [requestedEntry, setRequestedEntry] = useState(false);
-  const [roomReady, setRoomReady] = useState(false);
-  const [entered, setEntered] = useState(false);
-  const [contentsOpen, setContentsOpen] = useState(false);
-  const [activePanel, setActivePanel] = useState<PanelId | null>(null);
-  const [settledObject, setSettledObject] = useState<HotspotId | null>(null);
+  const [page, setPage] = useState<Page>("home");
+  const [room, setRoom] = useState(false);
+  const [ready, setReady] = useState<boolean | null>(null);
   const [lampOn, setLampOn] = useState(false);
-  const [curtainsOpen, setCurtainsOpen] = useState(true);
-  const [focusedObject, setFocusedObject] = useState<Pick<HotspotConfig, "id" | "objectName"> | null>(null);
-  const soundRef = useRef<HTMLAudioElement>(null);
-  const focusActionsRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<DeskSceneHandle>(null);
-
-  const handleRoomReady = useCallback(() => setRoomReady(true), []);
-  useEffect(() => {
-    if (entered) sceneRef.current?.focus();
-  }, [entered]);
-
-  // Automatically illuminate the desk lamp when entering Night mode
-  useEffect(() => {
-    setLampOn(theme === "dark");
-  }, [theme]);
-
-  const handleSelectHotspot = useCallback((object: Pick<HotspotConfig, "id" | "objectName">) => {
-    setContentsOpen(false);
-    setActivePanel(null);
-    setSettledObject(null);
-    setFocusedObject(object);
-    const sound = soundRef.current;
-    if (sound) {
-      sound.currentTime = 0;
-      void sound.play().catch(() => {});
-    }
-  }, []);
-
-  const leaveFocus = useCallback(() => {
-    setSettledObject(null);
-    setFocusedObject(null);
-    window.requestAnimationFrame(() => sceneRef.current?.focus());
-  }, []);
-
-  const focusedId = focusedObject?.id;
-  const objectPanel = isPanelId(focusedId) && settledObject === focusedId ? focusedId : null;
-  const displayedPanel = activePanel ?? objectPanel;
-  const activeMeta = displayedPanel ? PANEL_META[displayedPanel] : null;
-  const closePanel = useCallback(() => {
-    setActivePanel(null);
-    if (objectPanel) leaveFocus();
-  }, [objectPanel, leaveFocus]);
+  const [curtainsOpen, setCurtainsOpen] = useState(false);
+  const [object, setObject] = useState<ObjectInfo | null>(null);
+  const sound = useRef<HTMLAudioElement>(null);
+  const scene = useRef<DeskSceneHandle>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const panel = page === "room" || page === "home" ? null : page;
+  const Content = panel && panel !== "menu" ? panels[panel] : null;
 
   useEffect(() => {
-    if (!focusedObject || displayedPanel || contentsOpen) return;
-    focusActionsRef.current?.focus({ preventScroll: true });
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") leaveFocus();
+    const sync = () => {
+      const next = currentPage();
+      setPage(next);
+      if (next === "home" || next === "room") {
+        setObject(null);
+        setRoom(next === "room");
+        if (next === "home") setReady(null);
+      }
     };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [focusedObject, displayedPanel, contentsOpen, leaveFocus]);
-
-  const handleSelectContents = useCallback((id: PanelId | "home") => {
-    setFocusedObject(null);
-    if (id === "home") {
-      setActivePanel(null);
-      sceneRef.current?.resetFit();
-      return;
-    }
-    setActivePanel(id);
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
   }, []);
+
+  useEffect(() => setLampOn(theme === "dark"), [theme]);
+
+  useEffect(() => {
+    if (!room || panel || !ready) return;
+    if (object) back.current?.focus();
+    else scene.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && object) setObject(null);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [room, panel, object, ready]);
+
+  useEffect(() => {
+    const label = panel === "menu" ? "Menu" : panel ? sections[panel] : room ? "3D room" : null;
+    document.title = label ? `${label} | Emmanuel Oso` : "Emmanuel Oso | Backend software engineer";
+  }, [panel, room]);
+
+  const select = useCallback((item: ObjectInfo) => {
+    setObject(item);
+    if (sound.current) {
+      sound.current.currentTime = 0;
+      void sound.current.play().catch(() => {});
+    }
+  }, []);
+
+  const openFocusedPanel = useCallback((id: ObjectInfo["id"]) => {
+    // A navigation link may have taken the visitor elsewhere during the glide.
+    if (currentPage() === "room" && isPanel(id)) location.hash = id;
+  }, []);
+
+  const close = () => {
+    // A deep link may be the first entry in the visitor’s history.
+    const base = room ? "room" : "home";
+    history.replaceState(history.state, "", "#" + base);
+    setPage(base);
+    setObject(null);
+  };
+  const toggleCurtains = useCallback(() => setCurtainsOpen(open => !open), []);
+  const toggleLamp = () => setLampOn(on => !on);
 
   return (
-    <main className="relative w-full h-dvh overflow-hidden">
-      <audio ref={soundRef} src="/room-focus.wav" preload="auto" />
-      <div inert={!entered}>
-        <div inert={Boolean(displayedPanel)}>
-          <TopNav
-            contentsOpen={contentsOpen}
-            onToggleContents={() => {
-              setFocusedObject(null);
-              setActivePanel(null);
-              setContentsOpen((prev) => !prev);
-            }}
-            onOpenResume={() => {
-              setContentsOpen(false);
-              setFocusedObject(null);
-              setActivePanel("resume");
-            }}
-            email={PORTFOLIO_DATA.email}
-          />
-
-          <DeskScene
-            ref={sceneRef}
-            theme={theme}
-            lampOn={lampOn}
-            curtainsOpen={curtainsOpen}
-            focusedId={focusedObject?.id ?? null}
-            activePanel={displayedPanel}
-            entryRequested={requestedEntry}
-            onReady={handleRoomReady}
-            onSelectHotspot={handleSelectHotspot}
-            onFocusSettled={setSettledObject}
-          />
-
-          {focusedObject ? (
-            <div
-              hidden={Boolean(displayedPanel)}
-              ref={focusActionsRef}
-              tabIndex={-1}
-              className="closeup-card fixed inset-x-3 bottom-3 z-30 mx-auto w-fit max-w-[calc(100%-1.5rem)] border border-[var(--rule-strong)] bg-[var(--paper)] px-3 py-3 text-[var(--ink)] shadow-lg sm:bottom-6 sm:px-5"
-              aria-label={`${focusedObject.objectName} close-up`}
-            >
-              <h2 className="font-display text-center text-xl leading-tight mb-2">{focusedObject.objectName}</h2>
-              <div className="flex flex-wrap justify-center gap-2 font-ui text-xs">
-                <button type="button" className="border border-[var(--rule-strong)] px-3 py-1.5 cursor-pointer" onClick={leaveFocus}>
-                  Back to room
-                </button>
-                {focusedId === "lamp" && (
-                  <button type="button" aria-pressed={lampOn} className="bg-[var(--accent-fill)] text-[var(--on-accent)] px-3 py-1.5 cursor-pointer" onClick={() => setLampOn((on) => !on)}>
-                    Turn lamp {lampOn ? "off" : "on"}
-                  </button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <WorkspaceHud
-              name={PORTFOLIO_DATA.name}
-              role={PORTFOLIO_DATA.role}
-              lampOn={lampOn}
-              curtainsOpen={curtainsOpen}
-              onCurtainChange={setCurtainsOpen}
-              onToggleLamp={() => setLampOn((prev) => !prev)}
-              onZoomIn={() => sceneRef.current?.zoomIn()}
-              onZoomOut={() => sceneRef.current?.zoomOut()}
-              onZoomFit={() => {
-                setActivePanel(null);
-                sceneRef.current?.resetFit();
-              }}
-            />
+    <div id="home" className={room ? "room" : "page"}>
+      <TopNav active={page} room={room} />
+      {room ? (
+        <main className="stage">
+          <h1 className="sr-only">Emmanuel’s 3D room</h1>
+          <audio ref={sound} src="/room-focus.wav" preload="auto" />
+          {ready === null && <p role="status">Loading the 3D room…</p>}
+          <DeskScene ref={scene} theme={theme} lampOn={lampOn} curtainsOpen={curtainsOpen}
+            focusedId={object?.id ?? null} activePanel={panel === "menu" ? null : panel}
+            onReady={setReady} onToggleCurtains={toggleCurtains}
+            onSelectHotspot={select} onFocusSettled={openFocusedPanel} />
+          {ready && !object && (
+            <>
+              <p className="hint">Drag to look around. Click the curtains to {curtainsOpen ? "close" : "open"} them.</p>
+              <WorkspaceHud scene={scene} lampOn={lampOn} curtainsOpen={curtainsOpen}
+                toggleCurtains={toggleCurtains} toggleLamp={toggleLamp} />
+            </>
           )}
-
-          {/* Full-Screen Magazine Contents Overlay */}
-          <ContentsOverlay
-            open={contentsOpen}
-            onClose={() => setContentsOpen(false)}
-            onSelect={handleSelectContents}
-          />
-        </div>
-
-        {/* Slide-Over Section Drawers */}
-        <WorkspacePanel
-          open={Boolean(displayedPanel)}
-          objectCloseUp={Boolean(objectPanel)}
-          kicker={activeMeta?.kicker ?? ""}
-          title={activeMeta?.title ?? ""}
-          onClose={closePanel}
-        >
-          {displayedPanel === "work" && <WorkPanel />}
-          {displayedPanel === "built" && <BuiltPanel />}
-          {displayedPanel === "resume" && <ResumePanel />}
-          {displayedPanel === "record" && <RecordPanel />}
-          {displayedPanel === "about" && <AboutPanel />}
-          {displayedPanel === "book" && <BookPanel />}
-          {displayedPanel === "contact" && <ContactPanel />}
+          {object && !panel && (
+            <div className="controls">
+              <button ref={back} onClick={() => setObject(null)}>Back to room</button>
+              {object.id === "lamp" && <button onClick={toggleLamp}>Turn lamp {lampOn ? "off" : "on"}</button>}
+            </div>
+          )}
+        </main>
+      ) : <RoomEntrance />}
+      {panel && (
+        <WorkspacePanel key={panel} title={panel === "menu" ? "Menu" : panel === "work" ? "Selected work" : sections[panel]} onClose={close}>
+          {Content ? <Content /> : <Navigation active={room ? "room" : "home"} full />}
         </WorkspacePanel>
-      </div>
-      {!entered && (
-        <RoomEntrance
-          opening={requestedEntry && roomReady}
-          waiting={requestedEntry && !roomReady}
-          onEnter={() => setRequestedEntry(true)}
-          onOpened={() => setEntered(true)}
-        />
       )}
-    </main>
+    </div>
   );
 }

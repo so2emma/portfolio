@@ -77,15 +77,15 @@ export const PORTFOLIO_DATA = {
   resumePdfUrl: "/resume.pdf",
   tagline: "I write Java and PHP for systems that move money.",
   about: {
-    lead: "I write Java and PHP for systems that move money — building payment switching, enterprise API gateways, and institutional onboarding pipelines that banks and merchants rely on every day.",
+    lead: "I’m Emmanuel, a backend engineer in Lagos.",
     paragraphs: [
-      "Currently at NIBSS, Nigeria's inter-bank settlement backbone, where I lead development of the National Payment Stack (NPS) sandbox environment and build centralized gateway infrastructure handling authentication, rate limiting, and upstream routing across 30+ financial institutions.",
-      "Previously at eTranzact International, I built a real-time core banking simulator that cut merchant integration debugging time by 40% and refactored legacy PHP payment modules for dynamic tax and revenue-collection APIs.",
-      "Outside production payment rails, I build open-source backend tooling in Java and Spring Boot — from API gateway prototypes to CLI microservice scaffolders.",
+      "I build the software that connects banks to Nigeria’s payment network. At NIBSS, I lead development of the National Payment Stack sandbox, where banks can test their integrations before they go live.",
+      "At eTranzact, merchants used to wait for a live bank environment to test payments. I built a simulator so they could reproduce failures on their own. It cut debugging time by 40%.",
+      "Outside work, I build open source tools in Java and Spring Boot. My projects include an API gateway and a command-line tool for setting up new services.",
     ],
     skillGroups: [
       {
-        label: "Languages & Frameworks",
+        label: "Languages and frameworks",
         items: ["Java", "Spring Boot", "PHP", "Laravel", "Python", "TypeScript"],
       },
       {
@@ -93,7 +93,7 @@ export const PORTFOLIO_DATA = {
         items: ["PostgreSQL", "MySQL", "SQL"],
       },
       {
-        label: "Payments & Architecture",
+        label: "Payments and architecture",
         items: [
           "Payment Switching",
           "Settlement",
@@ -115,42 +115,42 @@ export const PORTFOLIO_DATA = {
   selectedSystems: [
     {
       id: "01",
-      title: "National Payment Stack — Sandbox & Onboarding",
+      title: "National Payment Stack sandbox",
       org: "NIBSS",
       period: "2025 – Present",
       summary:
-        "Led development of the self-service sandbox integration environment and automated onboarding pipeline for banks and financial institutions connecting to the National Payment Stack.",
-      impact: "Cut institutional go-live from 4 weeks to 10 days across 30+ institutions.",
+        "I built a testing environment where banks can check their own integrations and automated the setup for each institution.",
+      impact: "More than 30 institutions could go live in 10 days instead of four weeks.",
       stack: ["Java", "Spring Boot", "NPS", "PostgreSQL"],
     },
     {
       id: "02",
-      title: "Centralized Enterprise API Gateway",
+      title: "API gateway for partner banks",
       org: "NIBSS",
       period: "2025 – Present",
       summary:
-        "Built a unified gateway layer handling partner authentication, rate limiting, and upstream request routing across Nigeria's inter-bank switching platform.",
-      impact: "Standardized ingress security and routing for bank-to-upstream traffic.",
+        "I built a gateway that checks each bank’s credentials, limits traffic and routes requests to the right service.",
+      impact: "Each service now uses the same access rules.",
       stack: ["Java", "Spring Boot", "API Gateway", "Microservices"],
     },
     {
       id: "03",
-      title: "Core Banking Transaction Simulator",
+      title: "Core banking simulator",
       org: "eTranzact International",
       period: "2024 – 2025",
       summary:
-        "Engineered a mock core banking application simulating real-time transaction processing so merchants could test payment flows without blocking on live bank environments.",
-      impact: "Reduced merchant integration debugging time by 40%.",
+        "I built a simulator so merchants could test payments without waiting for a live bank connection.",
+      impact: "They spent 40% less time debugging integrations.",
       stack: ["Java", "PHP", "Payment Switching", "REST APIs"],
     },
     {
       id: "04",
-      title: "Dynamic Tax & Revenue-Collection Modules",
+      title: "Tax and service charges",
       org: "eTranzact International",
       period: "2024 – 2025",
       summary:
-        "Refactored legacy PHP payment modules to support dynamic tax and service-charge computation through external revenue-collection APIs.",
-      impact: "Modernized legacy settlement paths without disrupting active merchant flows.",
+        "I updated PHP payment modules to calculate tax and service charges using external revenue collection APIs.",
+      impact: "Merchants continued taking payments during the change.",
       stack: ["PHP", "MySQL", "Settlement", "Reconciliation"],
     },
   ] as SystemCaseItem[],
@@ -161,7 +161,7 @@ export const PORTFOLIO_DATA = {
       name: "Unc-Gateway",
       repo: "so2emma/Unc-Gateway",
       description:
-        "Centralized API gateway prototype handling microservice request routing, security enforcement, and upstream redirection.",
+        "An API gateway prototype that checks requests and forwards them to the right microservice.",
       tags: ["Java", "Spring Boot", "API Gateway"],
       githubUrl: "https://github.com/so2emma/Unc-Gateway",
       language: "Java",
@@ -171,7 +171,7 @@ export const PORTFOLIO_DATA = {
       name: "scaffy",
       repo: "so2emma/scaffy",
       description:
-        "Java-based CLI scaffolding and code-generation tool designed to standardize and accelerate backend microservice setup.",
+        "A command-line tool that generates the starting files for a Java microservice.",
       tags: ["Java", "CLI", "Developer Tools"],
       githubUrl: "https://github.com/so2emma/scaffy",
       language: "Java",
@@ -181,7 +181,7 @@ export const PORTFOLIO_DATA = {
       name: "rentflow-backend",
       repo: "so2emma/rentflow-backend",
       description:
-        "Backend microservice for property lifecycle management and financial transaction workflows built in Spring Boot.",
+        "A Spring Boot service for managing rental properties and tracking payments.",
       tags: ["Java", "Spring Boot", "REST API"],
       githubUrl: "https://github.com/so2emma/rentflow-backend",
       language: "Java",
@@ -191,7 +191,7 @@ export const PORTFOLIO_DATA = {
       name: "rentflow-frontend",
       repo: "so2emma/rentflow-frontend",
       description:
-        "Web interface for the RentFlow property and payment management platform built with TypeScript and Next.js.",
+        "The web interface for managing properties and payments in RentFlow.",
       tags: ["TypeScript", "Next.js", "Tailwind CSS"],
       githubUrl: "https://github.com/so2emma/rentflow-frontend",
       language: "TypeScript",
@@ -258,9 +258,9 @@ export const PORTFOLIO_DATA = {
   education: {
     degrees: [
       {
-        title: "Master's in AI and Technology Management",
+        title: "Master’s in AI and Technology Management",
         institution: "Nexford University",
-        period: "Oct 2026 – In View",
+        period: "Oct 2026 – Present",
       },
       {
         title: "BSc Computer Science",
@@ -278,10 +278,10 @@ export const PORTFOLIO_DATA = {
 
   trackRecord: [
     {
-      metric: "4w → 10d",
-      label: "Institutional go-live",
+      metric: "4 weeks to 10 days",
+      label: "Time to go live",
       context:
-        "Automated onboarding on Nigeria's National Payment Stack (NIBSS), removing manual setup.",
+        "Automated onboarding on Nigeria’s National Payment Stack (NIBSS), removing manual setup.",
     },
     {
       metric: "−40%",
@@ -293,13 +293,13 @@ export const PORTFOLIO_DATA = {
       metric: "30+",
       label: "Financial institutions",
       context:
-        "Streamlined bank and fintech integration workflows across the NPS sandbox and switching stack.",
+        "Banks and fintechs tested their integrations in the National Payment Stack sandbox.",
     },
     {
-      metric: "~3 yrs",
-      label: "Payment rails",
+      metric: "Since 2024",
+      label: "Work in payments",
       context:
-        "Production Java, Spring Boot, and PHP backend infrastructure across NIBSS and eTranzact.",
+        "I build payment services in Java and PHP, first at eTranzact and now at NIBSS.",
     },
   ] as TrackRecordItem[],
 

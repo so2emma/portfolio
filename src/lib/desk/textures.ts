@@ -24,12 +24,12 @@ const FLOOR_TILES = 4;
 const FLOOR_TILE_PX = 256;
 const FLOOR_GROUT = 3;
 
-/** Porcelain tiles with per-tile shade, cloudy glaze and fine speckle; 4x4 per repeat to hide tiling. */
+/** Porcelain tiles with per-tile shade, fine speckle; 4x4 per repeat to hide tiling. */
 export function createTileFloorTexture() {
   const span = FLOOR_TILES * FLOOR_TILE_PX;
   const { canvas, ctx } = createCanvas(span, span);
   const noise = seededNoise(18);
-  ctx.fillStyle = "#c9c0b1";
+  ctx.fillStyle = "#b7c0ce";
   ctx.fillRect(0, 0, span, span);
 
   for (let row = 0; row < FLOOR_TILES; row++) {
@@ -39,26 +39,14 @@ export function createTileFloorTexture() {
       const size = FLOOR_TILE_PX - FLOOR_GROUT;
       // Each tile is fired slightly differently.
       const shade = Math.round(-5 + noise() * 10);
-      const warm = Math.round(noise() * 4);
-      ctx.fillStyle = `rgb(${233 + shade + warm}, ${228 + shade}, ${218 + shade - warm})`;
+      const tint = Math.round(noise() * 4);
+      ctx.fillStyle = `rgb(${222 + shade - tint}, ${228 + shade}, ${235 + shade + tint})`;
       ctx.fillRect(x, y, size, size);
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(x, y, size, size);
       ctx.clip();
-      // Cloudy glaze: a few broad, faint blooms.
-      for (let cloud = 0; cloud < 7; cloud++) {
-        const cx = x + noise() * size;
-        const cy = y + noise() * size;
-        const r = 40 + noise() * 120;
-        const bloom = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-        const tone = noise() > 0.5 ? "255,252,246" : "160,148,130";
-        bloom.addColorStop(0, `rgba(${tone},${0.05 + noise() * 0.06})`);
-        bloom.addColorStop(1, `rgba(${tone},0)`);
-        ctx.fillStyle = bloom;
-        ctx.fillRect(x, y, size, size);
-      }
       // Fine speckle in the body of the porcelain.
       for (let mark = 0; mark < 900; mark++) {
         ctx.fillStyle = mark % 4 ? "rgba(110,98,82,0.10)" : "rgba(255,255,255,0.16)";
@@ -75,7 +63,7 @@ export function createTileFloorTexture() {
   return toTexture(canvas, 2, 2);
 }
 
-/** Matching roughness: glossy glaze, matte grout, a few dull scuffs. Green channel is read. */
+/** Matching roughness: glossy glaze, matte grout. Green channel is read. */
 export function createTileFloorRoughness() {
   const span = FLOOR_TILES * FLOOR_TILE_PX;
   const { canvas, ctx } = createCanvas(span, span, 1);
@@ -90,16 +78,6 @@ export function createTileFloorRoughness() {
       const base = 62 + Math.round(noise() * 22);
       ctx.fillStyle = `rgb(${base},${base},${base})`;
       ctx.fillRect(x, y, size, size);
-      for (let scuff = 0; scuff < 5; scuff++) {
-        const cx = x + noise() * size;
-        const cy = y + noise() * size;
-        const r = 20 + noise() * 70;
-        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-        g.addColorStop(0, "rgba(160,160,160,0.35)");
-        g.addColorStop(1, "rgba(160,160,160,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(x, y, size, size);
-      }
     }
   }
   const map = toTexture(canvas, 2, 2);
@@ -107,33 +85,7 @@ export function createTileFloorRoughness() {
   return map;
 }
 
-/** Ambient occlusion for the whole floor slab: light gathers less where floor meets wall. */
-export function createFloorOcclusion() {
-  const size = 256;
-  const { canvas, ctx } = createCanvas(size, size, 1);
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, size, size);
-  const edge = 22;
-  const sides: [number, number, number, number, number, number, number, number][] = [
-    [0, 0, 0, edge, 0, 0, size, edge],
-    [0, size, 0, size - edge, 0, size - edge, size, edge],
-    [0, 0, edge, 0, 0, 0, edge, size],
-    [size, 0, size - edge, 0, size - edge, 0, edge, size],
-  ];
-  for (const [x0, y0, x1, y1, rx, ry, rw, rh] of sides) {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, "rgba(0,0,0,0.55)");
-    g.addColorStop(0.35, "rgba(0,0,0,0.2)");
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(rx, ry, rw, rh);
-  }
-  const map = toTexture(canvas);
-  map.colorSpace = THREE.NoColorSpace;
-  return map;
-}
-
-/** Faint fibres and tone drift so printed paper does not read as a flat screen. */
+/** Faint fibres so printed paper does not read as a flat screen. */
 function addPaperGrain(ctx: CanvasRenderingContext2D, width: number, height: number, seed: number) {
   const noise = seededNoise(seed);
   ctx.save();
@@ -141,11 +93,6 @@ function addPaperGrain(ctx: CanvasRenderingContext2D, width: number, height: num
     ctx.fillStyle = i % 3 ? "rgba(90,78,60,0.05)" : "rgba(255,255,255,0.08)";
     ctx.fillRect(noise() * width, noise() * height, 0.5 + noise() * 1.6, 0.4);
   }
-  const drift = ctx.createLinearGradient(0, 0, width, height);
-  drift.addColorStop(0, "rgba(255,250,240,0.05)");
-  drift.addColorStop(1, "rgba(120,100,70,0.06)");
-  ctx.fillStyle = drift;
-  ctx.fillRect(0, 0, width, height);
   ctx.restore();
 }
 
@@ -181,11 +128,7 @@ export function createSurfaceRelief(surface: "plaster" | "woven", repeat: number
 export function createOakWoodTexture() {
   const { canvas, ctx } = createCanvas(1024, 512);
   const noise = seededNoise(42);
-  const base = ctx.createLinearGradient(0, 0, 0, 512);
-  base.addColorStop(0, "#886240");
-  base.addColorStop(0.42, "#9d764d");
-  base.addColorStop(1, "#8d6845");
-  ctx.fillStyle = base;
+  ctx.fillStyle = "#788394";
   ctx.fillRect(0, 0, 1024, 512);
 
   for (let line = 0; line < 1050; line++) {
@@ -193,7 +136,7 @@ export function createOakWoodTexture() {
     const start = noise() * 1152 - 128;
     const length = 22 + noise() * 780;
     const wave = (noise() - 0.5) * 16;
-    ctx.strokeStyle = line % 4 === 0 ? "#e5bb82" : "#432a1a";
+    ctx.strokeStyle = line % 4 === 0 ? "#c2d1e5" : "#21324a";
     ctx.globalAlpha = 0.03 + noise() * 0.18;
     ctx.lineWidth = 0.2 + noise() * 1.7;
     ctx.beginPath();
@@ -216,20 +159,25 @@ export function createOakWoodTexture() {
   return toTexture(canvas);
 }
 
+// The pile changes direction in small patches, visible even between the folds.
 export function createCurtainTexture() {
-  const { canvas, ctx } = createCanvas(512, 512);
+  const size = 512;
+  const { canvas, ctx } = createCanvas(size, size, 1);
   const noise = seededNoise(9);
-  ctx.fillStyle = "#827e6d";
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 11500; i++) {
-    ctx.fillStyle = i % 2 ? "#e9e3d1" : "#242318";
-    ctx.globalAlpha = 0.035 + noise() * 0.11;
-    ctx.fillRect(noise() * 512, noise() * 512, 0.4 + noise() * 1.7, 2 + noise() * 13);
-  }
-  ctx.globalAlpha = 0.12;
-  for (let y = 0; y < 512; y += 2) {
-    ctx.fillStyle = y % 4 ? "#b7b19f" : "#605d52";
-    ctx.fillRect(0, y, 512, 0.5);
+  ctx.fillStyle = "#878782";
+  ctx.fillRect(0, 0, size, size);
+  for (const scale of [32, 64, 128, 256, 512]) {
+    const layer = createCanvas(scale, scale, 1);
+    const pixels = layer.ctx.createImageData(scale, scale);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const shade = (noise() - 0.5) * 155;
+      pixels.data[i] = 135 + shade;
+      pixels.data[i + 1] = 135 + shade;
+      pixels.data[i + 2] = 130 + shade;
+      pixels.data[i + 3] = 66;
+    }
+    layer.ctx.putImageData(pixels, 0, 0);
+    ctx.drawImage(layer.canvas, 0, 0, size, size);
   }
   return toTexture(canvas);
 }
@@ -237,13 +185,7 @@ export function createCurtainTexture() {
 export function createAstronautMatTexture() {
   const { canvas, ctx } = createCanvas(768, 340);
   const noise = seededNoise(15);
-  const sky = ctx.createLinearGradient(0, 0, 0, 340);
-  sky.addColorStop(0, "#171d82");
-  sky.addColorStop(0.35, "#46369e");
-  sky.addColorStop(0.64, "#a9ba59");
-  sky.addColorStop(0.73, "#bfda64");
-  sky.addColorStop(1, "#272769");
-  ctx.fillStyle = sky;
+  ctx.fillStyle = "#42628c";
   ctx.fillRect(0, 0, 768, 340);
 
   for (let i = 0; i < 230; i++) {
@@ -254,10 +196,7 @@ export function createAstronautMatTexture() {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
-  const planet = ctx.createRadialGradient(616, 64, 4, 640, 88, 43);
-  planet.addColorStop(0, "#6c70c8");
-  planet.addColorStop(1, "#323080");
-  ctx.fillStyle = planet;
+  ctx.fillStyle = "#9ab8e0";
   ctx.beginPath();
   ctx.arc(640, 88, 40, 0, Math.PI * 2);
   ctx.fill();
@@ -287,11 +226,7 @@ export function createAstronautMatTexture() {
   ctx.save();
   ctx.translate(153, 225);
   ctx.rotate(0.15);
-  const suit = ctx.createLinearGradient(-42, 0, 48, 30);
-  suit.addColorStop(0, "#9d543a");
-  suit.addColorStop(0.46, "#e0ae78");
-  suit.addColorStop(0.74, "#f4ce9a");
-  suit.addColorStop(1, "#b37853");
+  const suit = "#d6dfef";
   ctx.strokeStyle = suit;
   ctx.fillStyle = suit;
   ctx.lineWidth = 25;
@@ -316,11 +251,7 @@ export function createAstronautMatTexture() {
   ctx.beginPath();
   ctx.arc(0, -49, 32, 0, Math.PI * 2);
   ctx.fill();
-  const visor = ctx.createLinearGradient(-22, -67, 30, -39);
-  visor.addColorStop(0, "#5b396e");
-  visor.addColorStop(0.55, "#31294e");
-  visor.addColorStop(1, "#b17a72");
-  ctx.fillStyle = visor;
+  ctx.fillStyle = "#142335";
   ctx.beginPath();
   ctx.ellipse(5, -52, 24, 19, 0.12, 0, Math.PI * 2);
   ctx.fill();
@@ -381,20 +312,10 @@ export function createBedspreadTexture() {
     ctx.fillStyle = x % 3 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.045)";
     ctx.fillRect(x, 0, 0.6, H);
   }
-  // Slubs, lint and wash fading.
+  // Slubs and lint.
   for (let i = 0; i < 5200; i++) {
     ctx.fillStyle = i % 2 ? "rgba(230,236,245,0.07)" : "rgba(5,10,25,0.08)";
     ctx.fillRect(noise() * W, noise() * H, 0.5 + noise() * 3.5, 0.5);
-  }
-  for (let i = 0; i < 9; i++) {
-    const cx = noise() * W;
-    const cy = noise() * H;
-    const r = 60 + noise() * 140;
-    const fade = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    fade.addColorStop(0, "rgba(220,228,240,0.06)");
-    fade.addColorStop(1, "rgba(220,228,240,0)");
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, 0, W, H);
   }
   return toTexture(canvas);
 }
@@ -402,11 +323,7 @@ export function createBedspreadTexture() {
 export function createMacbookScreenTexture() {
   const { canvas, ctx } = createCanvas(512, 320);
 
-  const desktop = ctx.createLinearGradient(0, 0, 512, 320);
-  desktop.addColorStop(0, "#807b83");
-  desktop.addColorStop(0.54, "#ae9f97");
-  desktop.addColorStop(1, "#e1c6a4");
-  ctx.fillStyle = desktop;
+  ctx.fillStyle = "#7797b8";
   ctx.fillRect(0, 0, 512, 320);
   ctx.fillStyle = "#eae4dc";
   ctx.fillRect(0, 0, 512, 13);
@@ -442,10 +359,7 @@ export function createMacbookScreenTexture() {
       const fy = y + 35 + Math.floor(i / 4) * 51;
       ctx.fillStyle = "#9ac3dc";
       ctx.fillRect(fx, fy, 14, 4);
-      const folder = ctx.createLinearGradient(0, fy, 0, fy + 22);
-      folder.addColorStop(0, "#b6d5e8");
-      folder.addColorStop(1, "#659abf");
-      ctx.fillStyle = folder;
+      ctx.fillStyle = "#8ab3d6";
       ctx.beginPath();
       ctx.roundRect(fx, fy + 3, 32, 20, 2);
       ctx.fill();
@@ -513,41 +427,33 @@ export function createDellMonitorTexture() {
 
 export function createPosterTexture() {
   const { canvas, ctx } = createCanvas(384, 512);
-  ctx.fillStyle = "#F3EFE7";
+  ctx.fillStyle = "#F6F8FC";
   ctx.fillRect(0, 0, 384, 512);
 
   // Outer editorial border
-  ctx.strokeStyle = "#141210";
+  ctx.strokeStyle = "#101F3B";
   ctx.lineWidth = 4;
   ctx.strokeRect(24, 24, 336, 464);
 
-  // Top rule & kicker
-  ctx.fillStyle = "#7A1F35";
-  ctx.fillRect(48, 56, 288, 6);
-
-  ctx.fillStyle = "#4A443B";
-  ctx.font = "600 18px sans-serif";
-  ctx.fillText("BACKEND ENGINEERING", 48, 94);
-
   // Geometric editorial block
-  ctx.fillStyle = "#141210";
+  ctx.fillStyle = "#101F3B";
   ctx.fillRect(48, 128, 288, 180);
 
-  ctx.fillStyle = "#7A1F35";
+  ctx.fillStyle = "#264975";
   ctx.beginPath();
   ctx.arc(192, 218, 52, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#F3EFE7";
+  ctx.fillStyle = "#F6F8FC";
   ctx.fillRect(140, 214, 104, 8);
 
   // Display title
-  ctx.fillStyle = "#141210";
+  ctx.fillStyle = "#101F3B";
   ctx.font = "400 42px Georgia, serif";
-  ctx.fillText("EMMANUEL", 48, 376);
-  ctx.fillText("OSO", 48, 424);
+  ctx.fillText("Emmanuel", 48, 376);
+  ctx.fillText("Oso", 48, 424);
 
-  ctx.fillStyle = "#7A1F35";
+  ctx.fillStyle = "#264975";
   ctx.font = "italic 22px Georgia, serif";
   ctx.fillText("Systems that move money.", 48, 460);
 
@@ -560,7 +466,7 @@ export function createCalendarTexture(today = new Date()) {
   const W = 256;
   const H = 320;
   const { canvas, ctx } = createCanvas(W, H);
-  ctx.fillStyle = "#F7F3EB";
+  ctx.fillStyle = "#F6F8FC";
   ctx.fillRect(0, 0, W, H);
 
   const lagos = new Date(today.toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
@@ -571,9 +477,9 @@ export function createCalendarTexture(today = new Date()) {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const title = lagos.toLocaleString("en-GB", { month: "short" }).toUpperCase() + " " + year;
 
-  ctx.fillStyle = "#7A1F35";
+  ctx.fillStyle = "#264975";
   ctx.fillRect(0, 0, W, 64);
-  ctx.fillStyle = "#F7EFEC";
+  ctx.fillStyle = "#F6F8FC";
   ctx.font = "600 22px sans-serif";
   ctx.fillText(title, 20, 42);
   // Wire binding holes.
@@ -589,7 +495,7 @@ export function createCalendarTexture(today = new Date()) {
   const left = (W - cellW * 7) / 2;
   const top = 100;
   ctx.font = "600 10px sans-serif";
-  ctx.fillStyle = "#8B8273";
+  ctx.fillStyle = "#43536D";
   ctx.textAlign = "center";
   ["M", "T", "W", "T", "F", "S", "S"].forEach((label, i) => ctx.fillText(label, left + cellW * (i + 0.5), 88));
 
@@ -602,10 +508,10 @@ export function createCalendarTexture(today = new Date()) {
     const y = top + Math.floor(slot / 7) * cellH;
     ctx.strokeRect(x, y, cellW, cellH);
     if (date === day) {
-      ctx.fillStyle = "rgba(122, 31, 53, 0.18)";
+      ctx.fillStyle = "rgba(40, 84, 197, 0.18)";
       ctx.fillRect(x + 2, y + 2, cellW - 4, cellH - 4);
     }
-    ctx.fillStyle = slot % 7 > 4 ? "#7A1F35" : "#2b2722";
+    ctx.fillStyle = slot % 7 > 4 ? "#264975" : "#2b2722";
     ctx.fillText(String(date), x + cellW / 2, y + 22);
   }
   ctx.textAlign = "start";
@@ -621,7 +527,7 @@ export function createStickyNoteTexture(metric: string, label: string, bg: strin
   ctx.fillStyle = "rgba(20,18,16,0.08)";
   ctx.fillRect(0, 0, 160, 20);
 
-  ctx.fillStyle = "#141210";
+  ctx.fillStyle = "#101F3B";
   ctx.font = "700 32px Georgia, serif";
   ctx.fillText(metric, 16, 78);
 
@@ -630,11 +536,5 @@ export function createStickyNoteTexture(metric: string, label: string, bg: strin
   ctx.fillText(label, 16, 114);
 
   addPaperGrain(ctx, 160, 160, metric.length * 7 + label.length);
-  // The free bottom edge lifts off the wall and catches less light.
-  const lift = ctx.createLinearGradient(0, 110, 0, 160);
-  lift.addColorStop(0, "rgba(0,0,0,0)");
-  lift.addColorStop(1, "rgba(60,40,10,0.14)");
-  ctx.fillStyle = lift;
-  ctx.fillRect(0, 110, 160, 50);
   return toTexture(canvas);
 }

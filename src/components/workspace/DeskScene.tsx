@@ -2,11 +2,14 @@
 
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { Plus } from "lucide-react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -15,8 +18,8 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { PanelId } from "@/data/portfolio";
 import { Theme } from "@/components/ThemeProvider";
+import { loadRoom } from "@/lib/desk/loadRoom";
 import {
-  buildWorkspaceRoom,
   HotspotConfig,
   HotspotId,
   RoomHandles,
@@ -36,8 +39,8 @@ interface DeskSceneProps {
   curtainsOpen: boolean;
   focusedId: HotspotId | null;
   activePanel: PanelId | null;
-  entryRequested: boolean;
-  onReady: () => void;
+  onReady: (success: boolean) => void;
+  onToggleCurtains: () => void;
   onSelectHotspot: (hotspot: ProjectedHotspot) => void;
   onFocusSettled: (id: HotspotId) => void;
 }
@@ -50,14 +53,15 @@ const MIN_PITCH = -0.58;
 const VERTICAL_FOV = 60;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 1.85;
+const YAW_LIMIT = Math.PI / 2;
 
 function moveZoom(view: { targetZoom: number }, delta: number) {
   view.targetZoom = THREE.MathUtils.clamp(view.targetZoom + delta, MIN_ZOOM, MAX_ZOOM);
 }
 
 function turnView(view: { yaw: number; pitch: number }, dx: number, dy: number) {
-  view.yaw = THREE.MathUtils.euclideanModulo(view.yaw - dx * 0.0048 + Math.PI, Math.PI * 2) - Math.PI;
-  view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0048, MIN_PITCH, HOME_PITCH);
+  view.yaw = THREE.MathUtils.clamp(view.yaw - dx * 0.0032, -YAW_LIMIT, YAW_LIMIT);
+  view.pitch = THREE.MathUtils.clamp(view.pitch + dy * 0.0032, MIN_PITCH, 0.08);
 }
 
 /** Frame-rate independent smoothing factor for exponential approach. */
@@ -102,10 +106,9 @@ function getLagosHourMinute() {
 }
 
 export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
-  function DeskScene({ theme, lampOn, curtainsOpen, focusedId, activePanel, entryRequested, onReady, onSelectHotspot, onFocusSettled }, ref) {
+  function DeskScene({ theme, lampOn, curtainsOpen, focusedId, activePanel, onReady, onToggleCurtains, onSelectHotspot, onFocusSettled }, ref) {
     const containerRef = useRef<HTMLDivElement>(null);
     const [renderFailed, setRenderFailed] = useState(false);
-    const [hoveredId, setHoveredId] = useState<HotspotId | null>(null);
     const [hotspots2D, setHotspots2D] = useState<ProjectedHotspot[]>([]);
     const hotspotElRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -115,19 +118,12 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
     const curtainRef = useRef(curtainsOpen);
     const activePanelRef = useRef<PanelId | null>(activePanel);
     const roomRef = useRef<RoomHandles | null>(null);
-    const focusSettledRef = useRef(false);
-
-    const entryRequestedRef = useRef(entryRequested);
     const viewRef = useRef({
       yaw: HOME_YAW,
       pitch: HOME_PITCH,
       targetZoom: 1,
       focus: null as HotspotConfig | null,
     });
-
-    useEffect(() => {
-      entryRequestedRef.current = entryRequested;
-    }, [entryRequested]);
 
     useEffect(() => {
       themeRef.current = theme;
@@ -145,8 +141,7 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       activePanelRef.current = activePanel;
     }, [activePanel]);
 
-    useEffect(() => {
-      focusSettledRef.current = false;
+    useLayoutEffect(() => {
       viewRef.current.focus = roomRef.current?.hotspots.find((hotspot) => hotspot.id === focusedId) ?? null;
     }, [focusedId]);
 
@@ -159,10 +154,7 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       },
     }));
 
-    useEffect(() => {
-      const container = containerRef.current;
-      if (!container) return;
-
+    const mountScene = useCallback((container: HTMLDivElement, room: RoomHandles) => {
       const scene = new THREE.Scene();
       const lightBg = new THREE.Color(0xc8dbe4);
       const darkBg = new THREE.Color(0x192135);
@@ -193,8 +185,9 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       try {
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
       } catch {
+        room.disposables.forEach(resource => resource.dispose());
         setRenderFailed(true);
-        onReady();
+        onReady(false);
         return;
       }
       const maxRenderPixels = 6_500_000;
@@ -210,8 +203,6 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       renderer.toneMappingExposure = 1.08;
       container.appendChild(renderer.domElement);
 
-      // Build Emmanuel's adapted 3D workspace
-      const room = buildWorkspaceRoom();
       roomRef.current = room;
       scene.add(room.root);
       const textureAnisotropy = Math.min(12, renderer.capabilities.getMaxAnisotropy());
@@ -238,10 +229,10 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       );
 
       // Lighting rig
-      const hemiLight = new THREE.HemisphereLight(0xf7f5ee, 0x8e8376, 0.76);
+      const hemiLight = new THREE.HemisphereLight(0xfffbf2, 0x998e82, 0.76);
       scene.add(hemiLight);
 
-      const roomKey = new THREE.DirectionalLight(0xffedda, 0.92);
+      const roomKey = new THREE.DirectionalLight(0xfff6e9, 0.92);
       roomKey.position.set(1.45, 3.65, 2.8);
       roomKey.target.position.set(-0.70, 0.55, -1.3);
       roomKey.castShadow = true;
@@ -265,11 +256,10 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       fillLight.position.set(-4, 3, 2);
       scene.add(fillLight);
 
-      // Screen-space ambient occlusion grounds furniture and darkens corners.
-      // Skipped on touch-first devices, where the extra passes cost too much battery.
+      // Only the procedural fallback needs screen-space contact shadows.
       let composer: EffectComposer | null = null;
       let aoPass: GTAOPass | null = null;
-      if (window.matchMedia("(pointer: fine)").matches) {
+      if (!room.bakedOcclusion && window.matchMedia("(pointer: fine)").matches) {
         const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
         composer = new EffectComposer(renderer, target);
         composer.addPass(new RenderPass(scene, camera));
@@ -301,54 +291,53 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       const raycaster = new THREE.Raycaster();
       const cursor = new THREE.Vector2();
       const dom = renderer.domElement;
-      let gesture: { id: number; startX: number; startY: number; x: number; y: number; t: number; dragged: boolean } | null = null;
+      let gesture: { id: number; startX: number; startY: number; x: number; y: number; dragged: boolean } | null = null;
       let pinchDist = 0;
-      // Pointer velocity in px/s, carried after release so a flick coasts to a stop.
-      const spin = { x: 0, y: 0 };
-
-      const onPointerDown = (event: PointerEvent) => {
-        if (!event.isPrimary || event.button !== 0 || viewRef.current.focus) return;
-        spin.x = spin.y = 0;
-        gesture = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, t: event.timeStamp, dragged: false };
-        dom.setPointerCapture(event.pointerId);
-      };
-      const onPointerMove = (event: PointerEvent) => {
-        if (!gesture || gesture.id !== event.pointerId) return;
-        if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 6 && !gesture.dragged) return;
-        gesture.dragged = true;
-        const dx = event.clientX - gesture.x;
-        const dy = event.clientY - gesture.y;
-        const elapsed = Math.max(1, event.timeStamp - gesture.t) / 1000;
-        spin.x = THREE.MathUtils.lerp(spin.x, dx / elapsed, 0.5);
-        spin.y = THREE.MathUtils.lerp(spin.y, dy / elapsed, 0.5);
-        turnView(viewRef.current, dx, dy);
-        gesture.x = event.clientX;
-        gesture.y = event.clientY;
-        gesture.t = event.timeStamp;
-      };
-      const onPointerUp = (event: PointerEvent) => {
-        if (gesture?.id !== event.pointerId) return;
-        const dragged = gesture.dragged || Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) >= 6;
-        // A pointer held still before release should not coast.
-        if (!dragged || reducedMotion.matches || event.timeStamp - gesture.t > 70) spin.x = spin.y = 0;
-        gesture = null;
-        if (dragged) return;
+      const hitAt = (event: PointerEvent) => {
         const rect = dom.getBoundingClientRect();
         cursor.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(cursor, camera);
         let hit: THREE.Object3D | null = raycaster.intersectObject(room.root, true)[0]?.object ?? null;
         while (hit) {
+          if (room.curtainPanels.includes(hit)) return "curtains";
           const hotspot = hitObjects.get(hit);
-          if (hotspot) {
-            onSelectHotspot(hotspot);
-            return;
-          }
+          if (hotspot) return hotspot;
           hit = hit.parent;
         }
+      };
+
+      const onPointerDown = (event: PointerEvent) => {
+        if (!event.isPrimary || event.button !== 0 || viewRef.current.focus) return;
+        gesture = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, dragged: false };
+        dom.setPointerCapture(event.pointerId);
+      };
+      const onPointerMove = (event: PointerEvent) => {
+        if (!gesture && event.pointerType === "mouse") {
+          dom.style.cursor = !viewRef.current.focus && hitAt(event) ? "pointer" : "";
+        }
+        if (!gesture || gesture.id !== event.pointerId) return;
+        if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 6 && !gesture.dragged) return;
+        gesture.dragged = true;
+        const dx = event.clientX - gesture.x;
+        const dy = event.clientY - gesture.y;
+        // Grab the scene with the pointer. Arrow keys still turn the camera.
+        turnView(viewRef.current, -dx, dy);
+        gesture.x = event.clientX;
+        gesture.y = event.clientY;
+      };
+      const onPointerUp = (event: PointerEvent) => {
+        if (gesture?.id !== event.pointerId) return;
+        const dragged = gesture.dragged || Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) >= 6;
+        gesture = null;
+        if (dragged) return;
+        const hotspot = hitAt(event);
+        if (hotspot === "curtains") onToggleCurtains();
+        else if (hotspot) onSelectHotspot(hotspot);
       };
       const cancelPointer = () => { gesture = null; };
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       const onWheel = (event: WheelEvent) => {
+        if (event.ctrlKey || event.metaKey) return;
         event.preventDefault();
         if (viewRef.current.focus) return;
         const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? 450 : 1;
@@ -391,8 +380,6 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       let hasRendered = false;
       const onResize = () => {
         if (!container) return;
-        // setSize clears the canvas; before entry the loop is idle, so ask for one fresh frame.
-        if (!entryRequestedRef.current) hasRendered = false;
         const w = container.clientWidth;
         const h = Math.max(container.clientHeight, 1);
         fitViewport(w, h);
@@ -409,10 +396,16 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       const projVec = new THREE.Vector3();
       const cameraRotation = new THREE.Quaternion();
       const lookAtMatrix = new THREE.Matrix4();
+      const fromPosition = new THREE.Vector3();
+      const fromRotation = new THREE.Quaternion();
+      let fromZoom = camera.zoom;
+      let lastFocus: HotspotConfig | null = null;
+      let flightStart: number | null = null;
+      let flightDuration = 0;
       let lastFrame = performance.now();
-      const windowDayColor = new THREE.Color(0xf0efdf);
+      const windowDayColor = new THREE.Color(0xf0f6fd);
       const windowNightColor = new THREE.Color(0x2c3548);
-      const keyDayColor = new THREE.Color(0xffedda);
+      const keyDayColor = new THREE.Color(0xfff6e9);
       const keyNightColor = new THREE.Color(0x9fb3d9);
       const drawerBaseZ = room.topDrawerGroup.position.z;
       const curtain: ScalarTween = { value: curtainRef.current ? 1 : 0, from: 0, to: curtainRef.current ? 1 : 0, start: 0 };
@@ -421,40 +414,17 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
       room.lampSpotlight.shadow.autoUpdate = false;
       room.lampSpotlight.shadow.needsUpdate = true;
 
-      // Focus moves are timed and eased so position, aim and zoom arrive together.
-      // The aim point travels with the camera, which keeps the subject framed mid-flight.
-      const flight = {
-        active: false,
-        start: 0,
-        duration: 1,
-        lookDistance: 1.5,
-        fromPos: new THREE.Vector3(),
-        fromLook: new THREE.Vector3(),
-        fromZoom: 1,
-      };
-      const flightLook = new THREE.Vector3();
-      const forward = new THREE.Vector3();
-      let lastFocus: HotspotConfig | null = null;
-
       const animate = () => {
         rafId = window.requestAnimationFrame(animate);
         const now = performance.now();
         const dt = Math.min(0.05, (now - lastFrame) / 1000);
         lastFrame = now;
-        if (document.hidden || (hasRendered && !entryRequestedRef.current)) return;
+        if (document.hidden) return;
 
         const isDark = themeRef.current === "dark";
         const isLampOn = lampRef.current;
         const view = viewRef.current;
         const instant = !hasRendered || reducedMotion.matches;
-
-        // Coast after a flick, decaying over roughly half a second.
-        if (!gesture && !view.focus && (Math.abs(spin.x) > 4 || Math.abs(spin.y) > 4)) {
-          turnView(view, spin.x * dt, spin.y * dt);
-          const decay = Math.exp(-6 * dt);
-          spin.x *= decay;
-          spin.y *= decay;
-        }
 
         if (view.focus) {
           lookAtMatrix.lookAt(view.focus.cameraPos, view.focus.cameraTarget, camera.up);
@@ -463,66 +433,50 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
           const portraitPitch = camera.aspect < 0.78 ? -0.23 : 0;
           homeRotation.set(view.pitch + portraitPitch, view.yaw, 0, "YXZ");
           cameraRotation.setFromEuler(homeRotation);
-          // Step away from the entry wall as the view turns toward it.
-          const towardDesk = (1 + Math.cos(view.yaw)) / 2;
+          // Move toward the middle of the room at either end of the 180° arc.
+          const towardDesk = Math.cos(view.yaw);
           roomViewPosition.set(-0.08 + 0.35 * Math.sin(view.yaw), 1.58, THREE.MathUtils.lerp(0.59, entryZ, towardDesk));
         }
         const targetPos = view.focus?.cameraPos ?? roomViewPosition;
         const closeUpZoom = view.focus?.zoom ?? 1.46;
         const targetZoom = view.focus ? closeUpZoom * (camera.aspect < 0.78 ? 1.14 : 1) : view.targetZoom;
 
+        // Start from the rendered pose so Escape can reverse a move partway through.
         if (view.focus !== lastFocus) {
-          const subject = view.focus ?? lastFocus;
           lastFocus = view.focus;
-          spin.x = spin.y = 0;
-          if (!instant && subject) {
-            flight.active = true;
-            flight.start = now;
-            flight.lookDistance = subject.cameraPos.distanceTo(subject.cameraTarget);
-            const travel = camera.position.distanceTo(targetPos);
-            flight.duration = THREE.MathUtils.clamp(0.8 + travel * 0.18, 0.9, 1.45) * 1000;
-            flight.fromPos.copy(camera.position);
-            forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
-            flight.fromLook.copy(camera.position).addScaledVector(forward, flight.lookDistance);
-            flight.fromZoom = camera.zoom;
-          }
+          flightStart = now;
+          // Longer trips need more time. Reversing a partial move uses the remaining distance.
+          const travel = camera.position.distanceTo(targetPos);
+          const turn = camera.quaternion.angleTo(cameraRotation);
+          flightDuration = THREE.MathUtils.clamp(720 * Math.sqrt(travel) + 180 * turn, 250, 1400);
+          fromPosition.copy(camera.position);
+          fromRotation.copy(camera.quaternion);
+          fromZoom = camera.zoom;
         }
-
-        let zoom = camera.zoom;
-        if (flight.active) {
-          const t = Math.min(1, (now - flight.start) / flight.duration);
-          const eased = easeInOutCubic(t);
-          forward.set(0, 0, -1).applyQuaternion(cameraRotation);
-          flightLook.copy(targetPos).addScaledVector(forward, flight.lookDistance);
-          flightLook.lerpVectors(flight.fromLook, flightLook, eased);
-          camera.position.lerpVectors(flight.fromPos, targetPos, eased);
-          camera.lookAt(flightLook);
-          zoom = THREE.MathUtils.lerp(flight.fromZoom, targetZoom, eased);
-          if (t >= 1) {
-            flight.active = false;
-            camera.quaternion.copy(cameraRotation);
-          }
+        const progress = instant || flightStart === null
+          ? 1
+          : THREE.MathUtils.smoothstep(now - flightStart, 0, flightDuration);
+        if (progress < 1) {
+          camera.position.lerpVectors(fromPosition, targetPos, progress);
+          camera.quaternion.slerpQuaternions(fromRotation, cameraRotation, progress);
         } else {
-          const cameraStep = instant ? 1 : damp(9, dt);
-          camera.position.lerp(targetPos, cameraStep);
-          camera.quaternion.slerp(cameraRotation, cameraStep);
-          zoom = THREE.MathUtils.lerp(camera.zoom, targetZoom, cameraStep);
+          camera.position.copy(targetPos);
+          camera.quaternion.copy(cameraRotation);
         }
-        if (Math.abs(zoom - camera.zoom) > 0.0001) {
+        // Wheel, pinch and toolbar zoom share a short ease outside object transitions.
+        let zoom = targetZoom;
+        if (progress < 1) {
+          zoom = THREE.MathUtils.lerp(fromZoom, targetZoom, progress);
+        } else if (!instant && flightStart === null && Math.abs(camera.zoom - targetZoom) > 0.001) {
+          zoom = THREE.MathUtils.lerp(camera.zoom, targetZoom, damp(14, dt));
+        }
+        if (camera.zoom !== zoom) {
           camera.zoom = zoom;
           camera.updateProjectionMatrix();
         }
 
-        if (view.focus && !focusSettledRef.current && !flight.active
-          && camera.position.distanceToSquared(view.focus.cameraPos) < 0.0025
-          && camera.quaternion.angleTo(cameraRotation) < 0.02
-          && Math.abs(camera.zoom - targetZoom) < 0.015) {
-          focusSettledRef.current = true;
-          onFocusSettled(view.focus.id);
-        }
-
         // Day/Night: the sun gives way to cool moonlight and the room leans on the lamp.
-        const light = instant ? 1 : damp(4, dt);
+        const light = instant ? 1 : damp(16, dt);
         (scene.background as THREE.Color).lerp(isDark ? darkBg : lightBg, light);
         hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, isDark ? 0.13 : 0.84, light);
         roomKey.intensity = THREE.MathUtils.lerp(roomKey.intensity, isDark ? 0.14 : 0.94, light);
@@ -532,7 +486,7 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
         room.windowGlowMaterial.color.lerp(isDark ? windowNightColor : windowDayColor, light);
 
         // Curtains draw at a steady, eased pace instead of snapping toward the end.
-        if (driveTween(curtain, curtainRef.current ? 1 : 0, now, 1400, instant)) {
+        if (driveTween(curtain, curtainRef.current ? 1 : 0, now, 850, instant)) {
           for (const panel of room.curtainPanels) {
             panel.scale.x = 1 - curtain.value * 0.79;
           }
@@ -540,7 +494,7 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
           room.lampSpotlight.shadow.needsUpdate = true;
         }
         room.windowLight.intensity = THREE.MathUtils.lerp(
-          room.windowLight.intensity, (isDark ? 0.3 : 5) * (0.025 + 0.975 * curtain.value), instant ? 1 : damp(8, dt)
+          room.windowLight.intensity, (isDark ? 0.3 : 5) * (0.025 + 0.975 * curtain.value), instant ? 1 : damp(16, dt)
         );
 
         // Desk lamp: a quick warm-up rather than a slow fade.
@@ -551,7 +505,7 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
 
         // Pull the top drawer out while the résumé is in view.
         const drawerOpen = view.focus?.id === "resume" || activePanelRef.current === "resume";
-        if (driveTween(drawer, drawerOpen ? 0.16 : 0, now, 650, instant)) {
+        if (driveTween(drawer, drawerOpen ? 0.16 : 0, now, 550, instant)) {
           room.topDrawerGroup.position.z = drawerBaseZ + drawer.value;
           roomKey.shadow.needsUpdate = true;
           room.lampSpotlight.shadow.needsUpdate = true;
@@ -559,27 +513,36 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
 
         if (composer) composer.render(dt);
         else renderer.render(scene, camera);
+        if (flightStart !== null && progress === 1) {
+          flightStart = null;
+          if (view.focus) onFocusSettled(view.focus.id);
+        }
         if (!hasRendered) {
           hasRendered = true;
-          onReady();
+          onReady(true);
         }
 
         // Project 3D hotspot anchors directly onto DOM buttons (zero React re-renders per frame)
         const width = container.clientWidth;
         const height = container.clientHeight;
+        const placed: { x: number; y: number }[] = [];
         for (const h of room.hotspots) {
           const el = hotspotElRefs.current[h.id];
           if (!el) continue;
           projVec.copy(h.anchor).project(camera);
           const x = (projVec.x * 0.5 + 0.5) * width;
           const y = (-projVec.y * 0.5 + 0.5) * height;
-          const inFront = !view.focus && projVec.z > -1 && projVec.z < 1
-            && x >= 14 && x <= width - 14 && y >= 74 && y <= height - 14;
+          const visible = !view.focus && flightStart === null && projVec.z > -1 && projVec.z < 1
+            && x >= 24 && x <= width - 24 && y >= 64 && y <= height - 114
+            && !placed.some(p => Math.abs(p.x - x) < 44 && Math.abs(p.y - y) < 44);
+          el.hidden = !visible;
+          if (!visible) continue;
+          placed.push({ x, y });
           el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
-          el.style.opacity = inFront ? "1" : "0";
-          el.style.pointerEvents = inFront ? "auto" : "none";
-          const tabIndex = inFront ? 0 : -1;
-          if (el.tabIndex !== tabIndex) el.tabIndex = tabIndex;
+          el.style.opacity = "1";
+          el.style.pointerEvents = "auto";
+          const shift = THREE.MathUtils.clamp(x, 96, width - 96) - x;
+          el.style.setProperty("--shift", `${shift}px`);
         }
       };
 
@@ -614,79 +577,53 @@ export const DeskScene = forwardRef<DeskSceneHandle, DeskSceneProps>(
           container.removeChild(dom);
         }
       };
-    }, [onReady, onSelectHotspot, onFocusSettled]);
+    }, [onReady, onToggleCurtains, onSelectHotspot, onFocusSettled]);
+
+    useEffect(() => {
+      const container = containerRef.current;
+      if (!container) return;
+      const controller = new AbortController();
+      let unmount: (() => void) | undefined;
+      void loadRoom(controller.signal).then(room => {
+        if (!room) return;
+        if (controller.signal.aborted) {
+          room.disposables.forEach(resource => resource.dispose());
+          return;
+        }
+        unmount = mountScene(container, room);
+      });
+      return () => {
+        controller.abort();
+        unmount?.();
+        roomRef.current = null;
+      };
+    }, [mountScene]);
 
     return (
       <div
         ref={containerRef}
-        className="fixed inset-0 w-full h-full touch-none cursor-grab active:cursor-grabbing select-none"
-        tabIndex={0}
-        aria-label="Interactive 3D room. Use the arrow keys to look around."
+        className="scene"
+        tabIndex={renderFailed ? -1 : 0}
+        role="group"
+        aria-label="Interactive 3D room. Use the arrow keys to look around. Select the curtains or use the curtain button to open or close them."
       >
         {renderFailed && (
-          <p className="fixed inset-0 grid place-items-center p-8 text-center" role="status">
-            The 3D room is unavailable. You can still browse the portfolio from Contents.
-          </p>
+          <p role="status">This browser couldn’t display the 3D room. Use the navigation to explore my work or return home.</p>
         )}
-        {/* 3D-to-2D Projected Hotspot Layer */}
-        <div className="fixed inset-0 pointer-events-none z-20 overflow-hidden">
-          {hotspots2D.map((h) => {
-            const isHovered = hoveredId === h.id;
-            const isActive = activePanel === h.id || (h.id === "lamp" && lampOn);
-            return (
-              <button
-                key={h.id}
-                ref={(el) => {
-                  hotspotElRefs.current[h.id] = el;
-                }}
-                type="button"
-                aria-label={`${h.objectName} — ${h.label}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectHotspot(h);
-                }}
-                onMouseEnter={() => setHoveredId(h.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                onFocus={() => setHoveredId(h.id)}
-                onBlur={() => setHoveredId(null)}
-                style={{ opacity: 0 }}
-                className="absolute top-0 left-0 w-7 h-7 transition-opacity duration-200 flex items-center justify-center cursor-pointer group border-0 bg-transparent p-0"
-              >
-                {/* Outer crisp editorial ring */}
-                <span
-                  className="w-5 h-5 rounded-full border-[1.5px] flex items-center justify-center transition-transform duration-200 group-hover:scale-125 group-focus-visible:scale-125"
-                  style={{
-                    backgroundColor: isActive ? "var(--accent-fill)" : "var(--paper)",
-                    borderColor: "var(--accent)",
-                  }}
-                >
-                  <span
-                    className="w-1.5 h-1.5 rounded-full"
-                    style={{
-                      backgroundColor: isActive ? "var(--on-accent)" : "var(--accent)",
-                    }}
-                  />
-                </span>
-
-                {/* Editorial Peek Pill on hover/focus */}
-                <span
-                  className={`pointer-events-none absolute left-1/2 bottom-full mb-2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 border font-ui text-[10.5px] tracking-[0.1em] uppercase transition-all duration-200 ${
-                    isHovered
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-1"
-                  }`}
-                  style={{
-                    backgroundColor: "var(--paper)",
-                    borderColor: "var(--rule-strong)",
-                    color: "var(--ink)",
-                  }}
-                >
-                  <span style={{ color: "var(--muted)" }}>{h.objectName} · </span>
-                  {h.label}
-                </span>
-              </button>
-            );
-          })}
+        <div className="markers">
+          {hotspots2D.map(h => (
+            <button
+              key={h.id}
+              ref={el => { hotspotElRefs.current[h.id] = el; }}
+              type="button"
+              aria-label={`${h.objectName}, ${h.label}`}
+              onClick={() => onSelectHotspot(h)}
+              className="marker"
+            >
+              <i><Plus size={16} /></i>
+              <span>{h.label === "Look closer" ? h.objectName : h.label}</span>
+            </button>
+          ))}
         </div>
       </div>
     );

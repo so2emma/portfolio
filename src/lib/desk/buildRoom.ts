@@ -14,7 +14,6 @@ import {
   createSurfaceRelief,
   createTileFloorTexture,
   createTileFloorRoughness,
-  createFloorOcclusion,
 } from "./textures";
 
 export const ROOM_WIDTH = 5.55;
@@ -35,16 +34,17 @@ export interface HotspotConfig {
 
 export interface RoomHandles {
   root: THREE.Group;
+  bakedOcclusion?: boolean;
   hotspots: HotspotConfig[];
   lampBulbMaterial: THREE.MeshStandardMaterial;
   lampSpotlight: THREE.SpotLight;
-  curtainPanels: THREE.Mesh[];
+  curtainPanels: THREE.Object3D[];
   windowLight: THREE.PointLight;
   lampPointLight: THREE.PointLight;
   windowGlowMaterial: THREE.MeshBasicMaterial;
-  topDrawerGroup: THREE.Group;
-  clockHourHand: THREE.Mesh;
-  clockMinuteHand: THREE.Mesh;
+  topDrawerGroup: THREE.Object3D;
+  clockHourHand: THREE.Object3D;
+  clockMinuteHand: THREE.Object3D;
   disposables: Array<{ dispose: () => void }>;
 }
 
@@ -64,6 +64,8 @@ export function buildWorkspaceRoom(): RoomHandles {
   const floorTex = track(createTileFloorTexture());
   const oakTex = track(createOakWoodTexture());
   const curtainTex = track(createCurtainTexture());
+  curtainTex.wrapS = curtainTex.wrapT = THREE.RepeatWrapping;
+  curtainTex.repeat.set(3, 4);
   const matTex = track(createAstronautMatTexture());
   const macTex = track(createMacbookScreenTexture());
   const dellTex = track(createDellMonitorTexture());
@@ -79,14 +81,12 @@ export function buildWorkspaceRoom(): RoomHandles {
       bumpScale: 0.01,
       roughnessMap: track(createTileFloorRoughness()),
       roughness: 1,
-      aoMap: track(createFloorOcclusion()),
-      aoMapIntensity: 1,
       metalness: 0,
     })
   );
   const wallMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xebe6db,
+      color: 0xe4e1d9,
       bumpMap: plaster,
       bumpScale: 0.008,
       roughness: 0.93,
@@ -94,7 +94,7 @@ export function buildWorkspaceRoom(): RoomHandles {
   );
   const baseboardMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0xd9d1c2,
+      color: 0xc9c6bc,
       roughness: 0.65,
     })
   );
@@ -143,14 +143,14 @@ export function buildWorkspaceRoom(): RoomHandles {
   );
   const espressoWoodMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x403931,
+      color: 0x2d3540,
       roughness: 0.52,
       metalness: 0.06,
     })
   );
   const cushionMat = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0x4d463f,
+      color: 0x364253,
       bumpMap: fabric,
       bumpScale: 0.014,
       roughness: 0.9,
@@ -159,9 +159,9 @@ export function buildWorkspaceRoom(): RoomHandles {
       sheenColor: 0x8a8076,
     })
   );
-  const burgundyMat = track(
+  const navyMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x7a1f35,
+      color: 0x264975,
       roughness: 0.5,
       metalness: 0.15,
     })
@@ -210,8 +210,8 @@ export function buildWorkspaceRoom(): RoomHandles {
   addShell([doorWidth, wallH - doorHeight, wallT], [doorCenter, (wallH + doorHeight) / 2, frontZ], wallMat);
   const wood = track(new THREE.TextureLoader().load("/room-walnut.webp"));
   wood.colorSpace = THREE.SRGBColorSpace;
-  const doorMat = track(new THREE.MeshStandardMaterial({ color: 0xdbb69a, map: wood, bumpMap: wood, bumpScale: 0.010, roughness: 0.59 }));
-  const brassMat = track(new THREE.MeshStandardMaterial({ color: 0xbe9455, roughness: 0.32, metalness: 0.7 }));
+  const doorMat = track(new THREE.MeshStandardMaterial({ color: 0xc5d3e6, map: wood, bumpMap: wood, bumpScale: 0.010, roughness: 0.59 }));
+  const steelMat = track(new THREE.MeshStandardMaterial({ color: 0x9aabc1, roughness: 0.32, metalness: 0.7 }));
   addShell([doorWidth, doorHeight, 0.065], [doorCenter, doorHeight / 2, frontZ], doorMat);
   for (const x of [doorLeft, doorRight]) {
     addShell([0.065, doorHeight + 0.035, 0.045], [x, (doorHeight + 0.035) / 2, frontZ - 0.064], espressoWoodMat);
@@ -220,8 +220,8 @@ export function buildWorkspaceRoom(): RoomHandles {
   for (const [height, y] of [[0.88, 1.52], [0.66, 0.64]]) {
     addShell([doorWidth - 0.25, height, 0.022], [doorCenter, y, frontZ - 0.043], doorMat);
   }
-  addShell([0.032, 0.29, 0.016], [doorRight - 0.11, 1.04, frontZ - 0.067], brassMat);
-  addShell([0.019, 0.24, 0.045], [doorRight - 0.11, 1.05, frontZ - 0.093], brassMat);
+  addShell([0.032, 0.29, 0.016], [doorRight - 0.11, 1.04, frontZ - 0.067], steelMat);
+  addShell([0.019, 0.24, 0.045], [doorRight - 0.11, 1.05, frontZ - 0.093], steelMat);
 
   // The view sits behind the cutout so the jamb and sash retain real depth.
   const curtainZ = backZ + 0.14;
@@ -248,8 +248,8 @@ export function buildWorkspaceRoom(): RoomHandles {
   windowPane.position.set(window.x, window.bottom + window.height / 2, backZ - 0.13);
   root.add(windowPane);
 
-  const windowLight = new THREE.PointLight(0xeaf1cd, 4.5, 7, 2);
-  windowLight.position.set(window.x, 2.08, curtainZ + 0.43);
+  const windowLight = new THREE.PointLight(0xfffbf0, 4.5, 7, 2);
+  windowLight.position.set(window.x, 2.08, curtainZ - 0.25);
   root.add(windowLight);
 
   const rod = new THREE.Mesh(track(new THREE.CylinderGeometry(0.016, 0.016, 3.35, 24)), darkPanelMat);
@@ -577,7 +577,7 @@ export function buildWorkspaceRoom(): RoomHandles {
   cable([[0.74, 0.35, -0.27], [0.93, 0.072, -0.26], [1.06, 0.013, -0.25], [1.18, 0.006, -0.18], [1.21, -0.29, -0.18]]);
   cable([[-0.60, 0.08, -0.03], [-0.78, 0.015, -0.11], [-0.89, 0.017, -0.29], [-0.97, 0.006, -0.33]], 0.0045);
 
-  // Smartphone resting on the desk (front-right — Say Hello)
+  // Smartphone resting on the desk (front-right — Contact)
   const phoneGroup = new THREE.Group();
   phoneGroup.position.set(deskX + 0.68, surfaceY + 0.009, deskZ + 0.3);
   phoneGroup.rotation.y = -0.35;
@@ -589,7 +589,7 @@ export function buildWorkspaceRoom(): RoomHandles {
   const phoneScreenMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x252830,
-      emissive: 0x7a1f35,
+      emissive: 0x264975,
       emissiveIntensity: 0.22,
       roughness: 0.2,
     })
@@ -647,7 +647,7 @@ export function buildWorkspaceRoom(): RoomHandles {
     [0.057, -0.063], [0.071, -0.1], [0.084, -0.13], [0.09, -0.14],
   ].map(([r, y]) => new THREE.Vector2(r, y));
   const shadeGeo = track(new THREE.LatheGeometry(shadeProfile, 48));
-  const shadeMat = track(new THREE.MeshStandardMaterial({ color: 0x7a1f35, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide }));
+  const shadeMat = track(new THREE.MeshStandardMaterial({ color: 0x264975, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide }));
   const liningMat = track(new THREE.MeshStandardMaterial({ color: 0xf1e8da, roughness: 0.35, metalness: 0.3, side: THREE.DoubleSide }));
   const shadeOrientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), aim);
   const shade = new THREE.Mesh(shadeGeo, shadeMat);
@@ -801,7 +801,7 @@ export function buildWorkspaceRoom(): RoomHandles {
   const tickGeo = track(new THREE.BoxGeometry(0.012, 0.032, 0.005));
   for (let i = 0; i < 12; i++) {
     const angle = (i / 12) * Math.PI * 2;
-    const tick = new THREE.Mesh(tickGeo, i % 3 === 0 ? burgundyMat : darkPanelMat);
+    const tick = new THREE.Mesh(tickGeo, i % 3 === 0 ? navyMat : darkPanelMat);
     tick.position.set(Math.sin(angle) * 0.175, Math.cos(angle) * 0.175, 0.026);
     tick.rotation.z = -angle;
     clockGroup.add(tick);
@@ -815,7 +815,7 @@ export function buildWorkspaceRoom(): RoomHandles {
 
   const minGeo = track(new THREE.BoxGeometry(0.01, 0.155, 0.008));
   minGeo.translate(0, 0.068, 0);
-  const clockMinuteHand = new THREE.Mesh(minGeo, burgundyMat);
+  const clockMinuteHand = new THREE.Mesh(minGeo, navyMat);
   clockMinuteHand.position.z = 0.035;
   clockGroup.add(clockMinuteHand);
 
@@ -840,11 +840,11 @@ export function buildWorkspaceRoom(): RoomHandles {
   posterGroup.add(pArt);
   root.add(posterGroup);
 
-  // Sticky Notes Cluster ("Track Record")
+  // Sticky Notes Cluster ("Results")
   const stickySpecs = [
-    { metric: "4w→10d", label: "NPS Go-Live", bg: "#F3D98B", z: -1.91, y: 1.72, rot: -0.05 },
-    { metric: "−40%", label: "Debug Time", bg: "#E9C5C8", z: -1.67, y: 1.66, rot: 0.04 },
-    { metric: "30+", label: "Institutions", bg: "#D4DFC7", z: -1.79, y: 1.44, rot: -0.03 },
+    { metric: "4w→10d", label: "NPS Go-Live", bg: "#bdd8fa", z: -1.91, y: 1.72, rot: -0.05 },
+    { metric: "−40%", label: "Debug Time", bg: "#dee9ff", z: -1.67, y: 1.66, rot: 0.04 },
+    { metric: "30+", label: "Institutions", bg: "#b6e5e9", z: -1.79, y: 1.44, rot: -0.03 },
   ];
   const notesGroup = new THREE.Group();
   const noteGeo = track(new THREE.PlaneGeometry(0.2, 0.2));
@@ -861,7 +861,7 @@ export function buildWorkspaceRoom(): RoomHandles {
 
   root.add(notesGroup);
 
-  // Wall Calendar ("Book a Call")
+  // Wall Calendar ("Request a call")
   const calGroup = new THREE.Group();
   calGroup.position.set(leftWallX + 0.02, 1.07, -1.32);
   calGroup.rotation.y = Math.PI / 2;
@@ -872,112 +872,11 @@ export function buildWorkspaceRoom(): RoomHandles {
   calGroup.add(calMesh);
   root.add(calGroup);
 
-  // =========================================================
-  // 8. HOTSPOT ANCHORS & CAMERA FOCUS TARGETS
-  // =========================================================
-  const hotspots: HotspotConfig[] = [
-    {
-      id: "work",
-      label: "Selected Systems",
-      objectName: "MacBook",
-      object: macGroup,
-      anchor: new THREE.Vector3(deskX - 0.33, surfaceY + 0.33, deskZ - 0.05),
-      cameraPos: new THREE.Vector3(-0.43, 1.64, -0.62),
-      cameraTarget: new THREE.Vector3(deskX - 0.33, surfaceY + 0.22, deskZ + 0.04),
-    },
-    {
-      id: "built",
-      label: "Open Source & Tooling",
-      objectName: "Dell Monitor",
-      object: dellGroup,
-      anchor: new THREE.Vector3(deskX + 0.64, surfaceY + 0.55, deskZ - 0.17),
-      cameraPos: new THREE.Vector3(0.45, 1.73, -0.60),
-      cameraTarget: new THREE.Vector3(deskX + 0.64, surfaceY + 0.48, deskZ - 0.17),
-    },
-    {
-      id: "resume",
-      label: "Résumé & Experience",
-      objectName: "Top Drawer",
-      object: topDrawerGroup,
-      anchor: new THREE.Vector3(deskX + pedX, 0.78, deskZ + pedD / 2 + 0.06),
-      cameraPos: new THREE.Vector3(0.68, 1.13, -0.05),
-      cameraTarget: new THREE.Vector3(deskX + pedX, 0.69, deskZ + pedD / 2 + 0.025),
-    },
-    {
-      id: "record",
-      label: "Track Record",
-      objectName: "Sticky Notes",
-      object: notesGroup,
-      anchor: new THREE.Vector3(leftWallX + 0.05, 1.62, -1.79),
-      cameraPos: new THREE.Vector3(leftWallX + 0.89, 1.66, -1.56),
-      cameraTarget: new THREE.Vector3(leftWallX, 1.6, -1.79),
-    },
-    {
-      id: "about",
-      label: "About",
-      objectName: "Framed Poster",
-      object: posterGroup,
-      anchor: posterGroup.position.clone().add(new THREE.Vector3(0.05, 0, 0)),
-      cameraPos: new THREE.Vector3(leftWallX + 1.31, 1.88, -0.69),
-      cameraTarget: posterGroup.position.clone(),
-    },
-    {
-      id: "book",
-      label: "Book a Call",
-      objectName: "Wall Calendar",
-      object: calGroup,
-      anchor: calGroup.position.clone().add(new THREE.Vector3(0.04, 0, 0)),
-      cameraPos: new THREE.Vector3(leftWallX + 0.98, 1.15, -1.13),
-      cameraTarget: calGroup.position.clone(),
-    },
-    {
-      id: "contact",
-      label: "Say Hello",
-      objectName: "Phone",
-      object: phoneGroup,
-      anchor: new THREE.Vector3(deskX + 0.68, surfaceY + 0.06, deskZ + 0.3),
-      cameraPos: new THREE.Vector3(0.35, 1.51, -0.88),
-      cameraTarget: new THREE.Vector3(deskX + 0.65, surfaceY + 0.02, deskZ + 0.28),
-    },
-    {
-      id: "lamp",
-      label: "Look closer",
-      objectName: "Desk Lamp",
-      object: lampGroup,
-      anchor: new THREE.Vector3(deskX - 0.62, surfaceY + 0.58, deskZ + 0.0),
-      cameraPos: new THREE.Vector3(-1.15, 1.63, -0.61),
-      cameraTarget: new THREE.Vector3(deskX - 0.77, surfaceY + 0.36, deskZ - 0.12),
-    },
-    {
-      id: "chair",
-      label: "Look closer",
-      objectName: "Wooden Chair",
-      object: chairGroup,
-      zoom: 1.2,
-      anchor: chairGroup.position.clone().add(new THREE.Vector3(0, 0.67, 0.18)),
-      cameraPos: new THREE.Vector3(-0.16, 1.5, 0.74),
-      cameraTarget: chairGroup.position.clone().add(new THREE.Vector3(0, 0.66, 0)),
-    },
-    {
-      id: "bed",
-      label: "Look closer",
-      objectName: "King Bed",
-      object: bed,
-      zoom: 1.05,
-      anchor: bed.position.clone().add(new THREE.Vector3(0, 0.64, 0.62)),
-      cameraPos: new THREE.Vector3(0.48, 1.62, 1.75),
-      cameraTarget: bed.position.clone().add(new THREE.Vector3(0, 0.52, 0.05)),
-    },
-    {
-      id: "clock",
-      label: "Look closer",
-      objectName: "Lagos Clock",
-      object: clockGroup,
-      anchor: clockGroup.position.clone().add(new THREE.Vector3(0.04, 0, 0)),
-      cameraPos: new THREE.Vector3(leftWallX + 1.0, 2.31, -1.69),
-      cameraTarget: clockGroup.position.clone(),
-    },
-  ];
+  const hotspots = roomHotspots({
+    work: macGroup, built: dellGroup, resume: topDrawerGroup, record: notesGroup,
+    about: posterGroup, book: calGroup, contact: phoneGroup, lamp: lampGroup,
+    chair: chairGroup, bed, clock: clockGroup,
+  });
 
   return {
     root,
@@ -993,4 +892,116 @@ export function buildWorkspaceRoom(): RoomHandles {
     clockMinuteHand,
     disposables,
   };
+}
+
+// Both the Blender model and the procedural fallback use the same room coordinates.
+export function roomHotspots(objects: Record<HotspotId, THREE.Object3D>): HotspotConfig[] {
+  const deskX = -0.73;
+  const deskZ = -1.685;
+  const surfaceY = 0.94;
+  const leftWallX = -ROOM_WIDTH / 2 + 0.135;
+  const drawer = objects.resume.getWorldPosition(new THREE.Vector3());
+  return [
+    {
+      id: "work",
+      label: "Selected work",
+      objectName: "MacBook",
+      object: objects.work,
+      anchor: new THREE.Vector3(deskX - 0.33, surfaceY + 0.33, deskZ - 0.05),
+      cameraPos: new THREE.Vector3(-0.43, 1.64, -0.62),
+      cameraTarget: new THREE.Vector3(deskX - 0.33, surfaceY + 0.22, deskZ + 0.04),
+    },
+    {
+      id: "built",
+      label: "Open source",
+      objectName: "Dell Monitor",
+      object: objects.built,
+      anchor: new THREE.Vector3(deskX + 0.64, surfaceY + 0.55, deskZ - 0.17),
+      cameraPos: new THREE.Vector3(0.45, 1.73, -0.60),
+      cameraTarget: new THREE.Vector3(deskX + 0.64, surfaceY + 0.48, deskZ - 0.17),
+    },
+    {
+      id: "resume",
+      label: "Résumé",
+      objectName: "Top Drawer",
+      object: objects.resume,
+      anchor: new THREE.Vector3(drawer.x, 0.78, deskZ + 0.54),
+      cameraPos: new THREE.Vector3(0.68, 1.13, -0.05),
+      cameraTarget: new THREE.Vector3(drawer.x, 0.69, deskZ + 0.505),
+    },
+    {
+      id: "record",
+      label: "Results",
+      objectName: "Sticky Notes",
+      object: objects.record,
+      anchor: new THREE.Vector3(leftWallX + 0.05, 1.62, -1.79),
+      cameraPos: new THREE.Vector3(leftWallX + 0.89, 1.66, -1.56),
+      cameraTarget: new THREE.Vector3(leftWallX, 1.6, -1.79),
+    },
+    {
+      id: "about",
+      label: "About",
+      objectName: "Framed Poster",
+      object: objects.about,
+      anchor: objects.about.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.05, 0, 0)),
+      cameraPos: new THREE.Vector3(leftWallX + 1.31, 1.88, -0.69),
+      cameraTarget: objects.about.getWorldPosition(new THREE.Vector3()),
+    },
+    {
+      id: "book",
+      label: "Request a call",
+      objectName: "Wall Calendar",
+      object: objects.book,
+      anchor: objects.book.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.04, 0, 0)),
+      cameraPos: new THREE.Vector3(leftWallX + 0.98, 1.15, -1.13),
+      cameraTarget: objects.book.getWorldPosition(new THREE.Vector3()),
+    },
+    {
+      id: "contact",
+      label: "Contact",
+      objectName: "Phone",
+      object: objects.contact,
+      anchor: new THREE.Vector3(deskX + 0.68, surfaceY + 0.06, deskZ + 0.3),
+      cameraPos: new THREE.Vector3(0.35, 1.51, -0.88),
+      cameraTarget: new THREE.Vector3(deskX + 0.65, surfaceY + 0.02, deskZ + 0.28),
+    },
+    {
+      id: "lamp",
+      label: "Look closer",
+      objectName: "Desk Lamp",
+      object: objects.lamp,
+      anchor: new THREE.Vector3(deskX - 0.62, surfaceY + 0.58, deskZ + 0.0),
+      cameraPos: new THREE.Vector3(-1.15, 1.63, -0.61),
+      cameraTarget: new THREE.Vector3(deskX - 0.77, surfaceY + 0.36, deskZ - 0.12),
+    },
+    {
+      id: "chair",
+      label: "Look closer",
+      objectName: "Wooden Chair",
+      object: objects.chair,
+      zoom: 1.2,
+      anchor: objects.chair.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.67, 0.18)),
+      cameraPos: new THREE.Vector3(-0.16, 1.5, 0.74),
+      cameraTarget: objects.chair.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.66, 0)),
+    },
+    {
+      id: "bed",
+      label: "Look closer",
+      objectName: "King Bed",
+      object: objects.bed,
+      zoom: 1.05,
+      anchor: objects.bed.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.64, 0.62)),
+      cameraPos: new THREE.Vector3(0.48, 1.62, 1.75),
+      cameraTarget: objects.bed.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.52, 0.05)),
+    },
+    {
+      id: "clock",
+      label: "Look closer",
+      objectName: "Lagos Clock",
+      object: objects.clock,
+      anchor: objects.clock.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.04, 0, 0)),
+      cameraPos: new THREE.Vector3(leftWallX + 1.0, 2.31, -1.69),
+      cameraTarget: objects.clock.getWorldPosition(new THREE.Vector3()),
+    },
+  ];
 }
